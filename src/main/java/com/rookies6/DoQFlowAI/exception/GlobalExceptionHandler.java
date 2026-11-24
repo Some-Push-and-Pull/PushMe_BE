@@ -1,7 +1,9 @@
 package com.rookies6.DoQFlowAI.exception;
 
 import com.rookies6.DoQFlowAI.dto.response.ErrorResponse;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import jakarta.validation.ConstraintViolationException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.http.ResponseEntity;
@@ -33,9 +35,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
 	private static final String TRACE_ID = "traceId";
+
+	private final VulnToggle vulnToggle;
 
 	/** 업무 예외 전체. 도메인 예외는 모두 여기로 들어온다 */
 	@ExceptionHandler(BusinessException.class)
@@ -129,8 +134,34 @@ public class GlobalExceptionHandler {
 		} else {
 			log.warn("[{}] {} {}", traceId(), code.name(), e.getMessage());
 		}
+		// === [VULN 6-1] guideline:6-1 | owner:P2 | START ===
+		if (vulnToggle.on("6-1") && code.status() >= 500) {   // 🔴 INSECURE
+			// 5xx 응답에 예외 문자열, 스택 상위 20줄, 원인 예외(SQL 오류 등) 그대로 노출
+			// 4xx는 다른 항목 PoC와 섞이지 않도록 기존 고정 문구 유지
+			return ResponseEntity.status(code.status())
+					.body(ErrorResponse.of(code, debugDetail(e), traceId()));
+		}
+		// 🟢 SECURE (원본 그대로)
 		return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, traceId()));
+		// === [VULN 6-1] END ===
 	}
+
+	// === [VULN 6-1] guideline:6-1 | owner:P2 | START ===
+	// 6-1 취약 분기 전용, 예외 상세 문자열 생성
+	private static String debugDetail(Exception e) {
+		StringBuilder sb = new StringBuilder(e.toString());
+		StackTraceElement[] stack = e.getStackTrace();
+		for (int i = 0; i < Math.min(20, stack.length); i++) {
+			sb.append("\n\tat ").append(stack[i]);
+		}
+		Throwable cause = e.getCause();
+		while (cause != null) {
+			sb.append("\nCaused by: ").append(cause);
+			cause = (cause.getCause() == cause) ? null : cause.getCause();
+		}
+		return sb.toString();
+	}
+	// === [VULN 6-1] END ===
 
 	private String traceId() {
 		String id = MDC.get(TRACE_ID);
