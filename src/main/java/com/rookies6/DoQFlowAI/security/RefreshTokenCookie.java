@@ -43,9 +43,13 @@ public class RefreshTokenCookie {
 
 	private String build(HttpServletRequest request, String value, Duration age) {
 		return ResponseCookie.from(NAME, value)
-				.httpOnly(true)
+				// === [VULN 4-1] guideline:4-1 | owner:P3 | START ===
+				.httpOnly(!vulnToggle.on("4-1"))   // 🔴 ON: false(JS가 쿠키 읽기 가능) / 🟢 OFF: true
+				// === [VULN 4-1] END ===
 				.secure(secure)
-				.sameSite("Strict")
+				// === [VULN 1-1] guideline:1-1 | owner:P3 | START ===
+				.sameSite(vulnToggle.on("1-1") ? "None" : "Strict")
+				// === [VULN 1-1] END ===
 				// context-path(/api)가 바뀌어도 인증 API 경로와 맞게 요청에서 읽는다
 				.path(request.getContextPath() + "/auth")
 				.maxAge(age)
