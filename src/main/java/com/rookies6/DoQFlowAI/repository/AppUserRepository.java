@@ -1,6 +1,7 @@
 package com.rookies6.DoQFlowAI.repository;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -23,6 +24,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 	Optional<AppUser> findByEmail(String email);
 
 	boolean existsByEmail(String email);
+
+	// === [VULN 3-3] guideline:3-3 | owner:P2 | START ===
+	// 토글 on 전용. 안전 분기는 findByEmail(정확 일치)만 사용
+	List<AppUser> findByEmailContainingOrderByEmailAsc(String keyword);
+	// === [VULN 3-3] END ===
 
 	/** JWT subject로 사용자를 찾는다 */
 	Optional<AppUser> findByPublicId(String publicId);
