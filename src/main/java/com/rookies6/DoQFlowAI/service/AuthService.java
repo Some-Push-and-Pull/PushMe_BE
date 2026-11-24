@@ -11,6 +11,7 @@ import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.EmailDuplicatedException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.exception.InvalidCredentialsException;
+import com.rookies6.DoQFlowAI.exception.UserNotFoundException;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.RefreshTokenRepository;
@@ -115,7 +116,14 @@ public class AuthService {
 			// 행위자를 특정할 수 없다. actorUserId는 null
 			audit.log(AuditEventType.LOGIN_FAILURE, AuditResult.FAILURE,
 					null, null, null, "no such email: " + masked);
+			// === [VULN 6-2] guideline:6-2 | owner:P2 | START ===
+			if (vulnToggle.on("6-2")) {   // 🔴 INSECURE
+				// 미가입이면 404, 비밀번호 불일치는 401로 응답이 갈려 가입 여부 유추 가능
+				throw new UserNotFoundException("no such email");
+			}
+			// 🟢 SECURE (원본 그대로)
 			throw new InvalidCredentialsException("no such email");
+			// === [VULN 6-2] END ===
 		}
 
 		try {
