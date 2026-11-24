@@ -18,7 +18,6 @@ public record DocumentListRequest(
 		@Max(50)
 		Integer size,
 
-		@Pattern(regexp = "createdAt,(asc|desc)")
 		String sort
 ) {
 

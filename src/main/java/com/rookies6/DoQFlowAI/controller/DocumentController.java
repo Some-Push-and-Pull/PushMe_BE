@@ -26,6 +26,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rookies6.DoQFlowAI.exception.BusinessException;
+import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import com.rookies6.DoQFlowAI.service.DocumentListNativeQuery;
 /**
  * 문서 API < API 7, API 8, API 9, API 10, API 11 >
  *
@@ -37,6 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class DocumentController {
 
 	private final DocumentService documentService;
+	private final DocumentListNativeQuery documentListNativeQuery;
+	private final VulnToggle vulnToggle;
 
 	/**
 	 * 문서 생성 + 초대 < API 7 > — 팀장만 (사원은 403). 201
@@ -53,7 +59,16 @@ public class DocumentController {
 	@GetMapping
 	public ApiResponse<PageResponse<DocumentSummaryResponse>> list(@CurrentUser AppUser me,
 			@Valid @ModelAttribute DocumentListRequest request) {
-		return ApiResponse.ok(documentService.list(me, request));
+		// === [VULN 1-2] guideline:1-2 | owner:P1 | START ===
+		if (vulnToggle.on("1-2")) {   // 🔴 INSECURE: sort를 네이티브 쿼리에 그대로 주입
+			return ApiResponse.ok(documentListNativeQuery.listUnsafe(me, request));
+		} else {                       // 🟢 SECURE (검증 후 안전 조회)
+			if (request.sort() != null && !request.sort().matches("createdAt,(asc|desc)")) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid sort");
+			}
+			return ApiResponse.ok(documentService.list(me, request));
+		}
+		// === [VULN 1-2] END ===
 	}
 
 	/** 문서 단건 < API 9 > — 없는 문서·권한 밖은 404 */
