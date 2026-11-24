@@ -1,8 +1,10 @@
 package com.rookies6.DoQFlowAI.security;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import javax.crypto.SecretKey;
@@ -30,12 +32,17 @@ public class JwtProvider {
 	/** HS256은 최소 32바이트 키를 요구한다. 짧으면 jjwt가 WeakKeyException을 던진다 */
 	private static final int MIN_SECRET_BYTES = 32;
 
+	/** 4-2 취약 분기 전용 만료 시간 (30일) */
+	private static final long LAB_ACCESS_EXPIRATION_MILLIS = Duration.ofDays(30).toMillis();
+
 	private final SecretKey key;
 	private final long accessExpirationMillis;
+	private final VulnToggle vulnToggle;
 
 	public JwtProvider(
 			@Value("${jwt.secret}") String secret,
-			@Value("${jwt.access-expiration}") long accessExpirationMillis) {
+			@Value("${jwt.access-expiration}") long accessExpirationMillis,
+			VulnToggle vulnToggle) {
 
 		byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
 		if (bytes.length < MIN_SECRET_BYTES) {
@@ -46,15 +53,28 @@ public class JwtProvider {
 		}
 		this.key = Keys.hmacShaKeyFor(bytes);
 		this.accessExpirationMillis = accessExpirationMillis;
+		this.vulnToggle = vulnToggle;
 	}
 
 	/** @param publicId app_user.public_id (UUID) */
 	public String createAccessToken(String publicId) {
 		Instant now = Instant.now();
+
+		long expirationMillis;
+		// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+		if (vulnToggle.on("4-2")) {   // 🔴 INSECURE
+			// 권고(30분)를 크게 넘는 30일 만료 적용
+			// 탈취된 Access Token이 한 달 동안 유효함
+			expirationMillis = LAB_ACCESS_EXPIRATION_MILLIS;
+		} else {                       // 🟢 SECURE (원본, jwt.access-expiration 15분)
+			expirationMillis = accessExpirationMillis;
+		}
+		// === [VULN 4-2] END ===
+
 		return Jwts.builder()
 				.subject(publicId)
 				.issuedAt(Date.from(now))
-				.expiration(Date.from(now.plusMillis(accessExpirationMillis)))
+				.expiration(Date.from(now.plusMillis(expirationMillis)))
 				.signWith(key)
 				.compact();
 	}
