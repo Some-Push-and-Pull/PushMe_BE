@@ -13,6 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
+import static org.mockito.Mockito.mock;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 
 /** [API-18 V-01] 업로드 파일 검증 단위 테스트 — Backend 개발 명세서 7의 검증 순서별 확인 */
 class UploadFileValidatorTest {
@@ -20,7 +22,7 @@ class UploadFileValidatorTest {
 	private static final List<String> TEXT_EXT = List.of("txt", "md", "csv", "json", "xml", "yaml", "yml", "log");
 	private static final List<String> DOC_EXT = List.of("pdf", "docx");
 
-	private final UploadFileValidator validator = new UploadFileValidator(10, TEXT_EXT, DOC_EXT);
+	private final UploadFileValidator validator = new UploadFileValidator(mock(VulnToggle.class), 10, TEXT_EXT, DOC_EXT);
 
 	private static MockMultipartFile pdf(String name, String body) {
 		return new MockMultipartFile("files", name, "application/pdf",
@@ -138,7 +140,7 @@ class UploadFileValidatorTest {
 	@Test
 	@DisplayName("설정에서 뺀 확장자는 받지 않는다")
 	void rejectsExtensionRemovedFromConfig() {
-		UploadFileValidator docOnly = new UploadFileValidator(10, List.of(), DOC_EXT);
+		UploadFileValidator docOnly = new UploadFileValidator(mock(VulnToggle.class), 10, List.of(), DOC_EXT);
 
 		assertThatThrownBy(() -> docOnly.validate(List.of(text("v1.txt", "a")), null))
 				.extracting(e -> ((UploadValidationException) e).getReason())

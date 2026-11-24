@@ -13,6 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
+import static org.mockito.Mockito.mock;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 
 /// 업로드 파일 저장·삭제 단위 테스트 <API 18>
 class VersionFileStorageTest {
@@ -23,7 +25,7 @@ class VersionFileStorageTest {
 	private ValidatedFile validated(String name, String body) {
 		MockMultipartFile file = new MockMultipartFile("files", name, "application/pdf",
 				("%PDF-1.7\n" + body).getBytes(StandardCharsets.UTF_8));
-		return new UploadFileValidator(10, List.of("txt"), List.of("pdf", "docx")).validate(List.of(file), null).get(0);
+		return new UploadFileValidator(mock(VulnToggle.class), 10, List.of("txt"), List.of("pdf", "docx")).validate(List.of(file), null).get(0);
 	}
 
 	@Test

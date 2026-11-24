@@ -36,6 +36,8 @@ import org.springframework.core.task.TaskRejectedException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
+import static org.mockito.Mockito.mock;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 
 /** 버전 일괄 업로드 동기 부분 단위 테스트 < API 18 > — DB 대신 가짜 Repository, 업로드 폴더는 임시 폴더 */
 class VersionUploadTest {
@@ -57,7 +59,7 @@ class VersionUploadTest {
 		documents = mock(DocumentRepository.class);
 		versions = mock(DocumentVersionRepository.class);
 		processor = mock(VersionProcessor.class);
-		UploadFileValidator validator = new UploadFileValidator(10,
+		UploadFileValidator validator = new UploadFileValidator(mock(VulnToggle.class), 10,
 				List.of("txt", "md", "csv", "json", "xml", "yaml", "yml", "log"), List.of("pdf", "docx"));
 		service = new VersionService(documents, versions, validator, new VersionFileStorage(uploadDir.toString()), processor, null, null,
 				1_048_576);
@@ -166,7 +168,7 @@ class VersionUploadTest {
 	@DisplayName("직전 버전과 같은 파일이면 400")
 	void sameAsPreviousIs400() {
 		MockMultipartFile same = pdf("v2.pdf", "same");
-		String hash = new UploadFileValidator(10, List.of(), List.of("pdf"))
+		String hash = new UploadFileValidator(mock(VulnToggle.class), 10, List.of(), List.of("pdf"))
 				.validate(List.of(same), null).get(0).contentHash();
 		DocumentVersion v1 = DocumentVersion.builder().document(document).versionNo(1).originalFilename("v1.pdf")
 				.storedFilename("old.pdf").mimeType("application/pdf").fileSize(1).contentHash(hash).build();
