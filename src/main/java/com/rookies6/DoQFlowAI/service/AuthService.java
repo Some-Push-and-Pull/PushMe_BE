@@ -11,6 +11,8 @@ import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.EmailDuplicatedException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.exception.InvalidCredentialsException;
+import com.rookies6.DoQFlowAI.exception.UserNotFoundException;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.RefreshTokenRepository;
 import com.rookies6.DoQFlowAI.security.JwtProvider;
@@ -47,6 +49,7 @@ public class AuthService {
 	private final AuditService audit;
 	private final long refreshExpirationMillis;
 	private final SignupKeyPolicy signupKeyPolicy;
+	private final VulnToggle vulnToggle;
 
 	public AuthService(AppUserRepository users,
 					   RefreshTokenRepository tokens,
@@ -55,7 +58,8 @@ public class AuthService {
 					   LoginAttemptService loginAttempt,
 					   AuditService audit,
 					   @Value("${jwt.refresh-expiration}") long refreshExpirationMillis,
-					   SignupKeyPolicy signupKeyPolicy) {
+					   SignupKeyPolicy signupKeyPolicy,
+					   VulnToggle vulnToggle) {
 		this.users = users;
 		this.tokens = tokens;
 		this.passwordEncoder = passwordEncoder;
@@ -64,6 +68,7 @@ public class AuthService {
 		this.audit = audit;
 		this.refreshExpirationMillis = refreshExpirationMillis;
 		this.signupKeyPolicy = signupKeyPolicy;
+		this.vulnToggle = vulnToggle;
 	}
 
 	/**
@@ -73,7 +78,13 @@ public class AuthService {
 	 */
 	@Transactional
 	public SignupResponse signup(SignupRequest req) {
-		signupKeyPolicy.validate(req.rankLevel(), req.signupKey());
+		// === [VULN 4-5] guideline:4-5 | owner:P2 | START ===
+		if (vulnToggle.on("4-5")) {   // 🔴 INSECURE
+			// 가입 키 검증 생략, 요청 rankLevel만으로 팀장 가입 허용
+		} else {                       // 🟢 SECURE (원본 그대로)
+			signupKeyPolicy.validate(req.rankLevel(), req.signupKey());
+		}
+		// === [VULN 4-5] END ===
 		if (users.existsByEmail(req.email())) {
 			throw new EmailDuplicatedException("email=" + req.email());
 		}
@@ -105,7 +116,14 @@ public class AuthService {
 			// 행위자를 특정할 수 없다. actorUserId는 null
 			audit.log(AuditEventType.LOGIN_FAILURE, AuditResult.FAILURE,
 					null, null, null, "no such email: " + masked);
+			// === [VULN 6-2] guideline:6-2 | owner:P2 | START ===
+			if (vulnToggle.on("6-2")) {   // 🔴 INSECURE
+				// 미가입이면 404, 비밀번호 불일치는 401로 응답이 갈려 가입 여부 유추 가능
+				throw new UserNotFoundException("no such email");
+			}
+			// 🟢 SECURE (원본 그대로)
 			throw new InvalidCredentialsException("no such email");
+			// === [VULN 6-2] END ===
 		}
 
 		try {
@@ -183,6 +201,17 @@ public class AuthService {
 		RefreshToken token = tokens.findByTokenHash(sha256(req.refreshToken()))
 				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "unknown refresh token"));
 
+		// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+		if (vulnToggle.on("4-2")) {   // 🔴 INSECURE
+			// 폐기 확인, 재사용 탐지, 토큰 회전 생략
+			// 로그아웃했거나 이미 쓴 Refresh Token으로도 Access Token 계속 발급
+			if (token.isExpired()) {
+				throw new BusinessException(ErrorCode.UNAUTHORIZED, "expired refresh token");
+			}
+			AppUser user = token.getUser();
+			return TokenResponse.of(jwtProvider.createAccessToken(user.getPublicId()), req.refreshToken(), user);
+		}
+		// 🟢 SECURE (원본 그대로)
 		if (token.isRevoked()) {
 			tokens.revokeAllByUserId(token.getUser().getId());
 			throw new BusinessException(ErrorCode.UNAUTHORIZED, "refresh token reuse detected");
@@ -193,6 +222,7 @@ public class AuthService {
 
 		token.revoke();
 		return issueTokens(token.getUser());
+		// === [VULN 4-2] END ===
 	}
 
 	/**
@@ -203,8 +233,16 @@ public class AuthService {
 	 */
 	@Transactional
 	public void logout(TokenRequest req) {
+		// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+		if (vulnToggle.on("4-2")) {   // 🔴 INSECURE
+			// 서버 쪽 토큰 폐기 생략, 컨트롤러에서 쿠키만 삭제
+			// 값을 복사해 둔 쪽은 로그아웃 뒤에도 재발급 가능
+			return;
+		}
+		// 🟢 SECURE (원본 그대로)
 		tokens.findByTokenHash(sha256(req.refreshToken()))
 				.ifPresent(RefreshToken::revoke);
+		// === [VULN 4-2] END ===
 	}
 
 }

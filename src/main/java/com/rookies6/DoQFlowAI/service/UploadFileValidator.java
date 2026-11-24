@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.exception.UploadValidationException;
 import com.rookies6.DoQFlowAI.exception.UploadValidationException.Reason;
 import java.io.IOException;
@@ -51,11 +52,19 @@ public class UploadFileValidator {
 	private final int maxFiles;
 	// 설정(app.upload.text-ext, doc-ext)에 있는 확장자만 받는다. 아래 FileType에 없는 확장자는 설정에 있어도 받지 않는다.
 	private final Set<String> allowedExtensions;
+	private final VulnToggle vulnToggle;
+
+
+	// 🔴 블랙리스트 (대소문자 구분) — 취약 분기 전용
+	private static final Set<String> BLOCKED_EXT = Set.of("jsp", "php", "exe");
+
 
 	public UploadFileValidator(
+			VulnToggle vulnToggle,
 			@Value("${app.upload.max-files:10}") int maxFiles,
 			@Value("${app.upload.text-ext:txt,md,csv,json,xml,yaml,yml,log}") List<String> textExtensions,
 			@Value("${app.upload.doc-ext:pdf,docx}") List<String> docExtensions) {
+		this.vulnToggle = vulnToggle;
 		this.maxFiles = maxFiles;
 		this.allowedExtensions = Stream.concat(textExtensions.stream(), docExtensions.stream())
 				.map(ext -> ext.trim().toLowerCase(Locale.ROOT))
@@ -138,7 +147,13 @@ public class UploadFileValidator {
 				throw new UploadValidationException(Reason.FILE_COUNT);
 			}
 		}
+		// === [VULN 2-1] guideline:2-1 | owner:P1 | START ===
+		if (vulnToggle.on("2-1")) {
+			return validateUnsafe(files, previousHash);   // 🔴 INSECURE
+		}
+		// === [VULN 2-1] END ===
 
+		// 🟢 SECURE: 기존 3~6단계 그대로 (아래 원본 유지)
 		// 3단계: 확장자로 계열 판정 후 계열별 내용 검증 (확장자만 바꾼 위장 파일 차단). 한 요청에 두 계열이 섞여도 파일마다 따로 판정
 		List<FileType> types = new ArrayList<>();
 		for (MultipartFile file : files) {
@@ -182,6 +197,45 @@ public class UploadFileValidator {
 			previous = hash;
 		}
 		return result;
+	}
+	
+	/**
+	 * [VULN 2-1] 취약 검증 — 화이트리스트 대신 블랙리스트, 매직넘버·UTF-8·파일명 검사 생략.
+	 * 허용 목록에 없는 확장자는 TEXT로 취급해 본문을 채운다(1-1 연계). MIME은 클라이언트 값을 그대로 쓴다.
+	 */
+	private List<ValidatedFile> validateUnsafe(List<MultipartFile> files, String previousHash) {
+		List<ValidatedFile> result = new ArrayList<>();
+		String previous = previousHash;
+		for (MultipartFile file : files) {
+			String rawExt = rawExtensionOf(file.getOriginalFilename()); // 대소문자 보존
+			if (BLOCKED_EXT.contains(rawExt)) {                          // jsp/php/exe만 거부
+				throw new UploadValidationException(Reason.INVALID_TYPE);
+			}
+			// 매직넘버·UTF-8 검사 생략, isSafeFilename 생략
+			if (file.getSize() > MAX_FILE_SIZE) {
+				throw new UploadValidationException(Reason.FILE_TOO_LARGE);
+			}
+			String hash = sha256(file);
+			if (hash.equals(previous)) {
+				throw new UploadValidationException(Reason.DUPLICATE_CONTENT);
+			}
+			FileType known = FileType.fromExtension(rawExt.toLowerCase(Locale.ROOT)).orElse(null);
+			FileKind kind = known != null ? known.kind : FileKind.TEXT; // 허용 외 확장자 → TEXT
+			String mime = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+			result.add(new ValidatedFile(file, file.getOriginalFilename(),
+					rawExt.toLowerCase(Locale.ROOT), mime, kind, file.getSize(), hash));
+			previous = hash;
+		}
+		return result;
+	}
+
+	/** 확장자를 대소문자 그대로 반환한다 (블랙리스트가 대소문자 구분이므로). */
+	private static String rawExtensionOf(String filename) {
+		if (filename == null) {
+			return "";
+		}
+		int dot = filename.lastIndexOf('.');
+		return dot < 0 ? "" : filename.substring(dot + 1);
 	}
 
 	/** 확장자를 소문자로 반환한다. 확장자가 없으면 빈 문자열 */

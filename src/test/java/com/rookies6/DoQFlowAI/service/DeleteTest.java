@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -98,7 +99,7 @@ class DeleteTest {
 
 		@BeforeEach
 		void setUp() throws Exception {
-			service = new VersionService(documents, versions, null, storage, processor, null, null, 1_048_576);
+			service = new VersionService(documents, versions, null, storage, processor, null, null, mock(VulnToggle.class), 1_048_576);
 			v1 = version(11, 1, "a");
 			v2 = version(12, 2, "b");
 			v2.updateDiff("[]", 1);
@@ -243,7 +244,7 @@ class DeleteTest {
 
 		@BeforeEach
 		void setUp() {
-			service = new DocumentService(documents, versions, storage, ai, null, null, null);
+			service = new DocumentService(documents, versions, storage, ai, null, null, null, org.mockito.Mockito.mock(com.rookies6.DoQFlowAI.lab.VulnToggle.class));
 		}
 
 		@Test
