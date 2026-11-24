@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.dto.response.VersionContentResponse;
 import com.rookies6.DoQFlowAI.dto.response.VersionDetailResponse;
 import com.rookies6.DoQFlowAI.dto.response.VersionResponse;
@@ -55,6 +56,7 @@ public class VersionService {
 	private final AccessPolicy accessPolicy;
 	private final AuditService audit;
 	private final int viewMaxBytes;
+	private final VulnToggle vulnToggle;
 
 	public VersionService(
 			DocumentRepository documents,
@@ -64,6 +66,7 @@ public class VersionService {
 			VersionProcessor processor,
 			AccessPolicy accessPolicy,
 			AuditService audit,
+			VulnToggle vulnToggle,
 			@Value("${app.upload.view-max-bytes:1048576}") int viewMaxBytes) {
 		this.documents = documents;
 		this.versions = versions;
@@ -73,6 +76,7 @@ public class VersionService {
 		this.accessPolicy = accessPolicy;
 		this.audit = audit;
 		this.viewMaxBytes = viewMaxBytes;
+		this.vulnToggle = vulnToggle;
 	}
 
 	/**
@@ -120,7 +124,15 @@ public class VersionService {
 
 	/** 원문 보기 < API 23 > - 읽기 권한 */
 	public VersionContentResponse getContent(AppUser me, Long documentId, int versionNo) {
-		return getContent(accessPolicy.readOrNotFound(me.getId(), documentId), versionNo);
+		// === [VULN 1-3] guideline:1-3 | owner:P1 | START ===
+		if (vulnToggle.on("1-3")) {   // 🔴 INSECURE: 권한 확인(readOrNotFound) 생략 → 타인 문서 열람 (IDOR)
+			Document document = documents.findById(documentId)
+					.orElseThrow(() -> new DocumentNotFoundException(documentId));
+			return getContent(document, versionNo);
+		} else {                       // 🟢 SECURE (원본 그대로)
+			return getContent(accessPolicy.readOrNotFound(me.getId(), documentId), versionNo);
+		}
+		// === [VULN 1-3] END ===
 	}
 
 	/** 버전 삭제 < API 21 > - 등록자 본인만 */

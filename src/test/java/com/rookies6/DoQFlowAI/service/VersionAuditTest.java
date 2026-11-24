@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,7 +59,7 @@ class VersionAuditTest {
 		validator = mock(UploadFileValidator.class);
 		accessPolicy = mock(AccessPolicy.class);
 		audit = mock(AuditService.class);
-		service = new VersionService(documents, versions, validator, null, null, accessPolicy, audit, 1_048_576);
+		service = new VersionService(documents, versions, validator, null, null, accessPolicy, audit, mock(VulnToggle.class), 1_048_576);
 
 		lead = AppUser.builder().email("lead@example.com").passwordHash("x").name("팀장").rankLevel(2).build();
 		ReflectionTestUtils.setField(lead, "id", 1L);
