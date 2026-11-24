@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,7 +61,7 @@ class VersionUploadTest {
 		UploadFileValidator validator = new UploadFileValidator(10,
 				List.of("txt", "md", "csv", "json", "xml", "yaml", "yml", "log"), List.of("pdf", "docx"));
 		service = new VersionService(documents, versions, validator, new VersionFileStorage(uploadDir.toString()), processor, null, null,
-				1_048_576);
+        	mock(VulnToggle.class), 1_048_576);
 
 		AppUser lead = AppUser.builder().email("lead@example.com").passwordHash("x").name("팀장").rankLevel(2).build();
 		document = Document.builder().name("운영지침").uploadedBy(lead).build();

@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.exception.AccountLockedException;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
@@ -19,21 +20,30 @@ public class LoginAttemptService {
 	private final AppUserRepository users;
 	private final int maxFailures;
 	private final int lockMinutes;
+	private final VulnToggle vulnToggle;
 
 	public LoginAttemptService(
 			AppUserRepository users,
+			VulnToggle vulnToggle,
 			@Value("${app.login.max-failures}") int maxFailures,
 			@Value("${app.login.lock-minutes}") int lockMinutes) {
 		this.users = users;
 		this.maxFailures = maxFailures;
 		this.lockMinutes = lockMinutes;
+		this.vulnToggle = vulnToggle;
 	}
 
 	/** 잠긴 계정이면 423으로 막는다. 비밀번호를 대조하기 전에 부른다 */
 	public void checkLocked(AppUser user) {
+		// === [VULN 3-2] guideline:3-2 | owner:P1 | START ===
+		if (vulnToggle.on("3-2")) {   // 🔴 INSECURE: 잠금 검사를 건너뛴다 (잠긴 계정도 통과)
+			return;
+		}
+		// 🟢 SECURE (원본 그대로)
 		if (user.isLocked()) {
 			throw new AccountLockedException("userId=" + user.getId());
 		}
+		// === [VULN 3-2] END ===
 	}
 
 	/**
@@ -51,8 +61,14 @@ public class LoginAttemptService {
 	 */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public void recordFailure(Long userId) {
+		// === [VULN 3-2] guideline:3-2 | owner:P1 | START ===
+		if (vulnToggle.on("3-2")) {   // 🔴 INSECURE: 실패 횟수를 올리지 않는다 → 잠금 미발동, 무한 대입
+			return;
+		}
+		// 🟢 SECURE (원본 그대로)
 		users.findById(userId)
 				.ifPresent(u -> u.recordLoginFailure(maxFailures, lockMinutes));
+		// === [VULN 3-2] END ===
 	}
 
 	/** 로그인 성공. 호출자 트랜잭션이 정상 커밋되므로 REQUIRED 그대로 둔다 */

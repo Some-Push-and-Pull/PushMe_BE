@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.service;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.dto.response.InvitationResponse;
 import com.rookies6.DoQFlowAI.entity.PermissionStatus;
 import com.rookies6.DoQFlowAI.repository.DocumentPermissionRepository;
@@ -21,6 +22,7 @@ public class InvitationService {
 
     private final DocumentPermissionRepository permissions;
     private final AuditService audit;
+    private final VulnToggle vulnToggle;
 
     /**
      * 받은 초대 목록 < API 5.9 > — 본인의 PENDING만
@@ -57,11 +59,18 @@ public class InvitationService {
         DocumentPermission permission = permissions.findById(permissionId)
                 .orElseThrow(DocumentNotFoundException::new);
 
-        // 남의 초대도 없는 초대와 같은 404다. 403을 쓰면 그 번호의 초대가
-        // 존재한다는 사실이 드러나 id를 훑어볼 수 있다 < SEC-03 >
-        if (!permission.getUser().getId().equals(userId)) {
-            throw new DocumentNotFoundException();
+        // === [VULN 1-3] guideline:1-3 | owner:P1 | START ===
+        if (vulnToggle.on("1-3")) {
+            // 🔴 INSECURE: 대상자 본인 확인 생략 → 남의 초대(permissionId) 수락/거절
+        } else {
+            // 🟢 SECURE (원본 그대로)
+            // 남의 초대도 없는 초대와 같은 404다. 403을 쓰면 그 번호의 초대가
+            // 존재한다는 사실이 드러나 id를 훑어볼 수 있다 < SEC-03 >
+            if (!permission.getUser().getId().equals(userId)) {
+                throw new DocumentNotFoundException();
+            }
         }
+        // === [VULN 1-3] END ===
 
         if (permission.getStatus() != PermissionStatus.PENDING) {
             throw new InvitationAlreadyRespondedException(
