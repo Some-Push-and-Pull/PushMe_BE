@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import com.rookies6.DoQFlowAI.service.DocumentListNativeQuery;
 /**
  * 문서 API < API 7, API 8, API 9, API 10, API 11 >
  *
@@ -37,6 +40,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class DocumentController {
 
 	private final DocumentService documentService;
+	private final DocumentListNativeQuery documentListNativeQuery;
+	private final VulnToggle vulnToggle;
 
 	/**
 	 * 문서 생성 + 초대 < API 7 > — 팀장만 (사원은 403). 201
@@ -49,10 +54,17 @@ public class DocumentController {
 		return ApiResponse.ok(documentService.create(me, request));
 	}
 
-	/** 문서 목록 < API 8 > — 내가 등록했거나 초대를 수락한 문서만 */
+		/** 문서 목록 < API 8 > — 내가 등록했거나 초대를 수락한 문서만 */
 	@GetMapping
 	public ApiResponse<PageResponse<DocumentSummaryResponse>> list(@CurrentUser AppUser me,
-			@Valid @ModelAttribute DocumentListRequest request) {
+			@Valid @ModelAttribute DocumentListRequest request,
+			@RequestParam(name = "labSort", required = false) String labSort) {
+		// === [VULN 1-2] guideline:1-2 | owner:P1 | START ===
+		if (vulnToggle.on("1-2") && labSort != null) {   // 🔴 INSECURE: 샘플 데이터에 ORDER BY 주입 (실제 조회 아님)
+			return ApiResponse.ok(documentListNativeQuery.listSampleUnsafe(labSort));
+		}
+		// === [VULN 1-2] END ===
+		// 🟢 SECURE: 실제 문서 조회는 항상 검증된 정렬(@Pattern)만 사용
 		return ApiResponse.ok(documentService.list(me, request));
 	}
 

@@ -5,7 +5,9 @@ import com.rookies6.DoQFlowAI.dto.request.SignupRequest;
 import com.rookies6.DoQFlowAI.dto.request.TokenRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
 import com.rookies6.DoQFlowAI.dto.response.SignupResponse;
+import com.rookies6.DoQFlowAI.dto.response.TokenDebugResponse;
 import com.rookies6.DoQFlowAI.dto.response.TokenResponse;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.security.RefreshTokenCookie;
@@ -37,6 +39,7 @@ public class AuthController {
 
 	private final AuthService authService;
 	private final RefreshTokenCookie refreshCookie;
+	private final VulnToggle vulnToggle;
 
 	@PostMapping("/signup")
 	@ResponseStatus(HttpStatus.CREATED)
@@ -46,11 +49,18 @@ public class AuthController {
 
 	/** 로그인 — 본문 { accessToken, name, rankLevel } + Refresh Token 쿠키 */
 	@PostMapping("/login")
-	public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request,
+	public ApiResponse<?> login(@Valid @RequestBody LoginRequest request,
 			HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
 		TokenResponse tokens = authService.login(request);
 		httpResponse.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.issue(httpRequest, tokens.refreshToken()));
+		// === [VULN 5-2] guideline:5-2 | owner:P2 | START ===
+		if (vulnToggle.on("5-2")) {   // 🔴 INSECURE
+			// refreshToken을 응답 본문에 노출, HttpOnly 쿠키 원칙 무력화
+			return ApiResponse.ok(TokenDebugResponse.of(tokens));
+		}
+		// 🟢 SECURE (원본 그대로)
 		return ApiResponse.ok(tokens);
+		// === [VULN 5-2] END ===
 	}
 
 	/**
