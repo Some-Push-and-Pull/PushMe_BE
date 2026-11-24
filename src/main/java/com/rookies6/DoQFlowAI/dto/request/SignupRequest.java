@@ -4,8 +4,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import com.rookies6.DoQFlowAI.validation.PasswordPolicy;
 
 /**
  * 회원가입 요청 < API 4.1 >
@@ -24,10 +24,7 @@ public record SignupRequest(
 
 		/** 영문·숫자·특수문자 중 2종 이상 < API 2.6 > */
 		@NotBlank
-		@Size(min = 8, max = 64)
-		@Pattern(
-				regexp = "^(?=.*[A-Za-z])(?=.*\\d).*$|^(?=.*[A-Za-z])(?=.*[^A-Za-z\\d]).*$|^(?=.*\\d)(?=.*[^A-Za-z\\d]).*$",
-				message = "영문·숫자·특수문자 중 2종 이상을 포함해야 합니다.")
+		@PasswordPolicy
 		String password,
 
 		@NotBlank
