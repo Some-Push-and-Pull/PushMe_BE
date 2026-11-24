@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.security;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
 import java.util.List;
@@ -12,6 +13,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.CacheControlHeadersWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -50,11 +53,17 @@ public class SecurityConfig {
 	private final RestAuthenticationEntryPoint authenticationEntryPoint;
 	private final RestAccessDeniedHandler accessDeniedHandler;
 	private final List<String> allowedOrigins;
+	// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+	private final VulnToggle vulnToggle;
+	// === [VULN 4-3] END ===
 
 	public SecurityConfig(JwtProvider jwtProvider,
 			RestAuthenticationEntryPoint authenticationEntryPoint,
 			RestAccessDeniedHandler accessDeniedHandler,
-			@Value("${app.cors.allowed-origins:}") String allowedOrigins) {
+			@Value("${app.cors.allowed-origins:}") String allowedOrigins,
+			// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+			VulnToggle vulnToggle) {
+			// === [VULN 4-3] END ===
 
 		this.jwtProvider = jwtProvider;
 		this.authenticationEntryPoint = authenticationEntryPoint;
@@ -63,6 +72,9 @@ public class SecurityConfig {
 				.map(String::trim)
 				.filter(s -> !s.isEmpty())
 				.toList();
+		// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+		this.vulnToggle = vulnToggle;
+		// === [VULN 4-3] END ===
 	}
 
 	@Bean
@@ -75,6 +87,14 @@ public class SecurityConfig {
 				.logout(logout -> logout.disable())
 				.sessionManagement(session ->
 						session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+				// 🔴 ON: 캐시 헤더를 떼서 중요정보 응답이 캐시 가능 상태가 됨 / 🟢 OFF: 기본 no-cache,no-store 재적용
+				.headers(headers -> headers
+						.cacheControl(cache -> cache.disable())
+						.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+								req -> !vulnToggle.on("4-3"),
+								new CacheControlHeadersWriter())))
+				// === [VULN 4-3] END ===
 				.authorizeHttpRequests(auth -> auth
 						// 순서가 중요하다. 구체적인 규칙이 anyRequest보다 먼저 와야 한다
 						//
