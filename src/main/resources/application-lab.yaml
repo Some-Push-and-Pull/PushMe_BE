@@ -2,6 +2,7 @@
 # LAB_VULNS는 VulnToggle이 시작할 때 읽는다. 빈 값이면 모든 항목 off.
 # 환경변수 변경 후 프로세스/컨테이너 재생성 필요. 운영 산출물 제외와는 별도다.
 
+# 5-1은 정적 설정이라 LAB_VULNS와 무관하게 lab 프로필이면 항상 적용된다.
 # === [VULN 5-1] guideline:5-1 | owner:P4 | START ===
 jwt:
   secret: ${JWT_SECRET:FAKE-LAB-doqflow-jwt-secret-000000}
