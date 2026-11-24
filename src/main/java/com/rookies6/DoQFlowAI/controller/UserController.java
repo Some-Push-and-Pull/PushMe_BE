@@ -1,6 +1,7 @@
 package com.rookies6.DoQFlowAI.controller;
 
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
+import com.rookies6.DoQFlowAI.dto.response.MeDebugResponse;
 import com.rookies6.DoQFlowAI.dto.response.MeResponse;
 import com.rookies6.DoQFlowAI.dto.response.UserLookupResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
@@ -36,8 +37,15 @@ public class UserController {
      * CurrentUserResolver가 이미 DB에서 읽어 주입하므로 다시 조회하지 않는다.
      */
     @GetMapping("/me")
-    public ApiResponse<MeResponse> me(@CurrentUser AppUser me) {
+    public ApiResponse<?> me(@CurrentUser AppUser me) {
+        // === [VULN 5-2] guideline:5-2 | owner:P2 | START ===
+        if (vulnToggle.on("5-2")) {   // 🔴 INSECURE
+            // 엔티티 내부 필드 그대로 노출, passwordHash·내부 id·실패 횟수·잠금 시각 포함
+            return ApiResponse.ok(MeDebugResponse.of(me));
+        }
+        // 🟢 SECURE (원본 그대로)
         return ApiResponse.ok(MeResponse.of(me));
+        // === [VULN 5-2] END ===
     }
 
     /**
