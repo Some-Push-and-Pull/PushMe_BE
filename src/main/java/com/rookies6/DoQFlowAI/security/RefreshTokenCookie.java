@@ -5,6 +5,7 @@ import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 
 /**
  * Refresh Token 쿠키 < API 4.2~4.4 >
@@ -24,11 +25,14 @@ public class RefreshTokenCookie {
 
 	private final boolean secure;
 	private final Duration maxAge;
+	private final VulnToggle vulnToggle;
 
 	public RefreshTokenCookie(@Value("${app.auth.refresh-cookie-secure:true}") boolean secure,
-			@Value("${jwt.refresh-expiration}") long refreshExpirationMillis) {
+			@Value("${jwt.refresh-expiration}") long refreshExpirationMillis,
+			VulnToggle vulnToggle) {
 		this.secure = secure;
 		this.maxAge = Duration.ofMillis(refreshExpirationMillis);
+		this.vulnToggle = vulnToggle;
 	}
 
 	/** 새 Refresh Token을 담는 Set-Cookie 값 */
@@ -45,7 +49,9 @@ public class RefreshTokenCookie {
 		return ResponseCookie.from(NAME, value)
 				.httpOnly(true)
 				.secure(secure)
-				.sameSite("Strict")
+				// === [VULN 1-1] guideline:1-1 | owner:P3 | START ===
+				.sameSite(vulnToggle.on("1-1") ? "None" : "Strict")  // 🔴 ON: None(교차사이트 전송 허용) / 🟢 OFF: Strict
+				// === [VULN 1-1] END ===
 				// context-path(/api)가 바뀌어도 인증 API 경로와 맞게 요청에서 읽는다
 				.path(request.getContextPath() + "/auth")
 				.maxAge(age)
