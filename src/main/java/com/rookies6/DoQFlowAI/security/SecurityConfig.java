@@ -109,6 +109,10 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
 						.requestMatchers("/internal/**").denyAll()
 						.requestMatchers(PUBLIC_PATHS).permitAll()
+						// === [VULN 4-4] guideline:4-4 | owner:P3 | START ===
+						// 🔴 ON: content-open 보조 경로를 인증 없이 공개 / 🟢 OFF: 매처가 false라 anyRequest().authenticated()에 걸림
+						.requestMatchers(req -> vulnToggle.on("4-4") && req.getRequestURI().endsWith("/content-open")).permitAll()
+						// === [VULN 4-4] END ===
 						.anyRequest().authenticated())
 				.exceptionHandling(ex -> ex
 						// 필터 단계의 401·403도 컨트롤러와 같은 오류 봉투로 내린다
