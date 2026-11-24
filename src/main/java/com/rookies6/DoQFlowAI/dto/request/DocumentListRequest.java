@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-
+import jakarta.validation.constraints.Pattern;
 
 // 문서 목록 페이징 (GET, /documents?page=&size=&sort=) [ page, size, sort(createdAt,(asc|desc) ] <API 8>
 public record DocumentListRequest(
