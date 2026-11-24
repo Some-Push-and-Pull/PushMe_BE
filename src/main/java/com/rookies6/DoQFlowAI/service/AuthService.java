@@ -77,7 +77,13 @@ public class AuthService {
 	 */
 	@Transactional
 	public SignupResponse signup(SignupRequest req) {
-		signupKeyPolicy.validate(req.rankLevel(), req.signupKey());
+		// === [VULN 4-5] guideline:4-5 | owner:P2 | START ===
+		if (vulnToggle.on("4-5")) {   // 🔴 INSECURE
+			// 가입 키 검증 생략, 요청 rankLevel만으로 팀장 가입 허용
+		} else {                       // 🟢 SECURE (원본 그대로)
+			signupKeyPolicy.validate(req.rankLevel(), req.signupKey());
+		}
+		// === [VULN 4-5] END ===
 		if (users.existsByEmail(req.email())) {
 			throw new EmailDuplicatedException("email=" + req.email());
 		}
