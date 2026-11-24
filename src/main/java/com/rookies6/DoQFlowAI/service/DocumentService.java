@@ -14,9 +14,12 @@ import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.entity.Document;
 import com.rookies6.DoQFlowAI.entity.DocumentStatus;
+import com.rookies6.DoQFlowAI.entity.RankLevel;
 import com.rookies6.DoQFlowAI.exception.AiModuleException;
 import com.rookies6.DoQFlowAI.exception.DeleteNotAllowedException;
 import com.rookies6.DoQFlowAI.exception.DocumentNotFoundException;
+import com.rookies6.DoQFlowAI.exception.ForbiddenException;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.DocumentRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentVersionRepository;
 import com.rookies6.DoQFlowAI.security.AccessPolicy;
@@ -26,6 +29,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * 문서 서비스 < API 7, API 8, API 9, API 10, API 11 >
@@ -52,6 +57,9 @@ public class DocumentService {
 	private final AccessPolicy accessPolicy;
 	private final PermissionService permissionService;
 	private final AuditService audit;
+	// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+	private final VulnToggle vulnToggle;
+	// === [VULN 4-3] END ===
 
 	/**
 	 * 문서 생성 + 초대 < API 7 > (API 설계서 5.2) — 팀장만. 201
@@ -65,7 +73,21 @@ public class DocumentService {
 	 */
 	@Transactional
 	public DocumentCreateResponse create(AppUser me, DocumentCreateRequest request) {
-		accessPolicy.registerOrThrow(me.getId());
+		// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+		if (vulnToggle.on("4-3")) {
+			// 🔴 INSECURE: 서버가 DB 직급 대신 요청 헤더 X-User-Rank 값을 믿는다 (화면 값이 곧 권한)
+			String rankHeader = null;
+			if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+				rankHeader = attrs.getRequest().getHeader("X-User-Rank");
+			}
+			if (!String.valueOf(RankLevel.LEAD.level()).equals(rankHeader)) {
+				throw new ForbiddenException("X-User-Rank=" + rankHeader);
+			}
+		} else {
+			// 🟢 SECURE: 서버가 요청마다 DB의 직급으로 판정 (원본)
+			accessPolicy.registerOrThrow(me.getId());
+		}
+		// === [VULN 4-3] END ===
 		Document document = documents.save(Document.builder()
 				.name(request.name())
 				.description(request.description())

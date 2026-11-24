@@ -244,7 +244,7 @@ class DeleteTest {
 
 		@BeforeEach
 		void setUp() {
-			service = new DocumentService(documents, versions, storage, ai, null, null, null);
+			service = new DocumentService(documents, versions, storage, ai, null, null, null, org.mockito.Mockito.mock(com.rookies6.DoQFlowAI.lab.VulnToggle.class));
 		}
 
 		@Test

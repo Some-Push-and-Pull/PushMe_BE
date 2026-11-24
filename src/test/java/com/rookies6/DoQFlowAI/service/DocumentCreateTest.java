@@ -53,7 +53,7 @@ class DocumentCreateTest {
 		accessPolicy = mock(AccessPolicy.class);
 		permissionService = mock(PermissionService.class);
 		audit = mock(AuditService.class);
-		service = new DocumentService(documents, null, null, null, accessPolicy, permissionService, audit);
+		service = new DocumentService(documents, null, null, null, accessPolicy, permissionService, audit, org.mockito.Mockito.mock(com.rookies6.DoQFlowAI.lab.VulnToggle.class));
 
 		lead = AppUser.builder().email("lead@example.com").passwordHash("x").name("팀장").rankLevel(2).build();
 		ReflectionTestUtils.setField(lead, "id", 1L);
