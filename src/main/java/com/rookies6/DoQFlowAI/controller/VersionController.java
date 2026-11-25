@@ -6,6 +6,10 @@ import com.rookies6.DoQFlowAI.dto.response.VersionDetailResponse;
 import com.rookies6.DoQFlowAI.dto.response.VersionResponse;
 import com.rookies6.DoQFlowAI.dto.response.VersionUploadResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
+import com.rookies6.DoQFlowAI.entity.Document;
+import com.rookies6.DoQFlowAI.exception.DocumentNotFoundException;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import com.rookies6.DoQFlowAI.repository.DocumentRepository;
 import com.rookies6.DoQFlowAI.security.CurrentUser;
 import com.rookies6.DoQFlowAI.service.VersionService;
 import java.util.List;
@@ -33,6 +37,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class VersionController {
 
 	private final VersionService versionService;
+	// === [VULN 4-4] guideline:4-4 | owner:P3 | START ===
+	private final DocumentRepository documentRepository;
+	private final VulnToggle vulnToggle;
+	// === [VULN 4-4] END ===
 
 	/**
 	 * 버전 일괄 업로드 < API 18 > — multipart, 필드 이름 files (배열 순서 = 버전 순서). 201
@@ -64,6 +72,24 @@ public class VersionController {
 			@PathVariable int versionNo) {
 		return ApiResponse.ok(versionService.getContent(me, documentId, versionNo));
 	}
+
+	// === [VULN 4-4] guideline:4-4 | owner:P3 | START ===
+	/**
+	 * 🔴 INSECURE: 인증(@CurrentUser) 없이 원문을 돌려주는 보조 조회 경로.
+	 * OFF면 경로 자체가 없는 것처럼 404, ON이면 권한 확인 없이 본문을 내려준다.
+	 * SecurityConfig에서 토글 ON일 때만 공개 경로로 허용된다.
+	 */
+	@GetMapping("/{versionNo}/content-open")
+	public ApiResponse<VersionContentResponse> contentOpen(@PathVariable Long documentId,
+			@PathVariable int versionNo) {
+		if (!vulnToggle.on("4-4")) {
+			throw new DocumentNotFoundException(documentId);
+		}
+		Document document = documentRepository.findById(documentId)
+				.orElseThrow(() -> new DocumentNotFoundException(documentId));
+		return ApiResponse.ok(versionService.getContent(document, versionNo));
+	}
+	// === [VULN 4-4] END ===
 
 	/** 버전 삭제 < API 21 > — 등록자 본인만. 204 */
 	@DeleteMapping("/{versionNo}")
