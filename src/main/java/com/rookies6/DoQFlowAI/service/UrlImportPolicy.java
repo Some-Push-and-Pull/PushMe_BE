@@ -2,25 +2,61 @@ package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import java.net.InetAddress;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.stereotype.Component;
 
 /** URL의 허용 출처와 실제 연결 주소를 별도로 검증한다. */
 @Component
 public class UrlImportPolicy {
 	private final Set<String> allowedHosts;
-	public UrlImportPolicy(@Value("${URL_IMPORT_ALLOWED_HOSTS:}") String hosts) {
-		allowedHosts = Arrays.stream(hosts.split(",")).map(String::trim)
-				.map(host -> host.toLowerCase(Locale.ROOT)).filter(host -> !host.isEmpty()).collect(Collectors.toSet());
+	// === [VULN 1-4] guideline:1-4 | owner:LEAD | START ===
+	private final VulnToggle vulnToggle;
+
+	@Autowired
+	public UrlImportPolicy(VulnToggle vulnToggle, @Value("${URL_IMPORT_ALLOWED_HOSTS:}") String hosts) {
+		this.vulnToggle = vulnToggle;
+		allowedHosts = parse(hosts);
 	}
 
+	/** 기존 단위 테스트용. lab 프로필이 없는 환경이라 토글은 전부 off다. */
+	UrlImportPolicy(String hosts) {
+		this(new VulnToggle(new StandardEnvironment()), hosts);
+	}
+
+	private static Set<String> parse(String hosts) {
+		return Arrays.stream(hosts.split(",")).map(String::trim)
+				.map(host -> host.toLowerCase(Locale.ROOT)).filter(host -> !host.isEmpty()).collect(Collectors.toSet());
+	}
+	// === [VULN 1-4] END ===
+
+
 	public URI validate(String value) {
+		// === [VULN 1-4] guideline:1-4 | owner:LEAD | START ===
+		if (vulnToggle.on("1-4")) {   // 🔴 INSECURE
+			// 허용 출처·IP 리터럴·포트·사용자정보·프래그먼트 검증 생략. http도 허용.
+			// → http://localhost:8080/api/actuator/env, http://ai-module:8000/..., http://169.254.169.254/... (SSRF)
+			try {
+				URI uri = URI.create(value == null ? "" : value);
+				String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+				if (uri.getHost() == null || !(scheme.equals("http") || scheme.equals("https"))) {
+					throw new IllegalArgumentException();
+				}
+				return uri;
+			} catch (IllegalArgumentException e) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR, "URL import requires an http(s) URL");
+			}
+		}
+		// 🟢 SECURE (원본 그대로)
+		// === [VULN 1-4] END ===
 		try {
 			if (value == null || value.length() > 2048) throw new IllegalArgumentException();
 			URI uri = URI.create(value);
