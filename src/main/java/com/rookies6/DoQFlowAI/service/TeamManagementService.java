@@ -21,4 +21,12 @@ public class TeamManagementService {
 		return PageResponse.of(documents.findByUploadedById(me.getId(), request.toPageable()),
 				document -> DocumentSummaryResponse.of(document, me.getId()));
 	}
+
+	// === [VULN 3-4] guideline:3-4 | owner:LEAD | START ===
+	/** 🔴 INSECURE: 토글 on 전용. 직급 확인 없이 전체 문서를 돌려준다 (/admin/documents). */
+	public PageResponse<DocumentSummaryResponse> listAllUnsafe(AppUser me, DocumentListRequest request) {
+		return PageResponse.of(documents.findAll(request.toPageable()),
+				document -> DocumentSummaryResponse.of(document, me.getId()));
+	}
+	// === [VULN 3-4] END ===
 }
