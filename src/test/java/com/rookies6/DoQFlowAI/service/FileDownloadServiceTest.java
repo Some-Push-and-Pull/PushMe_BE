@@ -67,6 +67,24 @@ class FileDownloadServiceTest {
 		assertThatThrownBy(() -> service.download(me, 7L, 2)).isInstanceOf(VersionNotFoundException.class);
 	}
 
+	// === [VULN 2-2] guideline:2-2 | owner:LEAD | START ===
+	@Test
+	void unsafeDownloadFollowsParentTraversalWithoutAcl() throws Exception {
+		Path outside = Files.createTempFile("lab-2-2-outside", ".txt");
+		try {
+			Files.writeString(outside, "FAKE-LAB outside upload dir");
+			var result = service.downloadUnsafe("../" + outside.getFileName());
+			try (var stream = result.resource().getInputStream()) {
+				assertThat(new String(stream.readAllBytes())).isEqualTo("FAKE-LAB outside upload dir");
+			}
+			verifyNoInteractions(access, versions);
+		} finally {
+			Files.deleteIfExists(outside);
+		}
+		assertThatThrownBy(() -> service.downloadUnsafe("../no-such-file")).isInstanceOf(VersionNotFoundException.class);
+	}
+	// === [VULN 2-2] END ===
+
 	@Test
 	void rejectsStoredPathsAndDirectories() throws Exception {
 		for (String stored : new String[] {"../secret", "sub/file", "C:\\secret", "..", ".", "file:stream"}) {
