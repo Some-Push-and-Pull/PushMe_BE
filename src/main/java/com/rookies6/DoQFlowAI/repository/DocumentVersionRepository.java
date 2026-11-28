@@ -69,6 +69,21 @@ public interface DocumentVersionRepository extends JpaRepository<DocumentVersion
 	List<Long> findLatestIdsByDocumentIds(@Param("documentIds") Collection<Long> documentIds,
 			@Param("userId") Long userId);
 
+	// === [VULN 8-1] guideline:8-1 | owner:LEAD | START ===
+	/**
+	 * 🔴 토글 on 전용 — 권한 조건 없이 모든 READY 문서의 최신 READY 버전 ID.
+	 * ChatService.ask가 8-1 ON일 때 accessibleVersionIds 대신 이 결과를 검색 scope로 넘긴다.
+	 */
+	@Query("""
+			select v.id from DocumentVersion v
+			 where v.document.status = com.rookies6.DoQFlowAI.entity.DocumentStatus.READY
+			   and v.status = com.rookies6.DoQFlowAI.entity.VersionStatus.READY
+			   and v.versionNo = (select max(v2.versionNo) from DocumentVersion v2
+			                       where v2.document = v.document)
+			""")
+	List<Long> findAllLatestReadyIdsUnsafe();
+	// === [VULN 8-1] END ===
+
 	/** 기동 시 복구 — 끊긴 후처리로 PROCESSING에 남은 버전을 FAILED로 (ProcessingRecovery). 바꾼 행 수 */
 	@Modifying(clearAutomatically = true)
 	@Query("""

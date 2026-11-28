@@ -20,6 +20,8 @@ import com.rookies6.DoQFlowAI.repository.ChatSessionRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentPermissionRepository;
 import com.rookies6.DoQFlowAI.repository.MessageSourceRepository;
 import com.rookies6.DoQFlowAI.security.AccessPolicy;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import com.rookies6.DoQFlowAI.repository.DocumentVersionRepository;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -31,6 +33,7 @@ import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +73,14 @@ public class ChatService {
 	private final AuditService audit;
 	private final int maxQuestionLength;
 	private final int topK;
+
+	// === [VULN 8-1] guideline:8-1 | owner:LEAD | START ===
+	// 8-1 실습 토글 전용, 필드 주입 (기존 단위 테스트의 생성자 호출을 바꾸지 않기 위함)
+	@Autowired
+	private VulnToggle vulnToggle;
+	@Autowired
+	private DocumentVersionRepository versionRepository;
+	// === [VULN 8-1] END ===
 
 	public ChatService(ChatSessionRepository sessions, ChatMessageRepository messages,
 			MessageSourceRepository sources, ChatHistoryWriter writer, AiClientService aiClient,
@@ -166,6 +177,14 @@ public class ChatService {
 	public ChatAnswer ask(AppUser me, Long sessionId, String question) {
 		checkQuestion(question);
 		ownSession(me, sessionId);
+		// === [VULN 8-1] guideline:8-1 | owner:LEAD | START ===
+		if (vulnToggle != null && vulnToggle.on("8-1")) {   // 🔴 INSECURE
+			// 검색 범위를 열람 권한과 무관하게 모든 문서의 최신 READY 버전으로 넓힌다.
+			// 근거 재대조(withinScope)는 넓어진 scope 기준이라 그대로 통과한다 → 초대받지 않은 문서가 답변 근거로 나온다
+			return ask(me, sessionId, question, versionRepository.findAllLatestReadyIdsUnsafe());
+		}
+		// 🟢 SECURE (원본 그대로): 존재하고, 읽을 수 있고, READY인 문서의 최신 버전만
+		// === [VULN 8-1] END ===
 		return ask(me, sessionId, question, accessPolicy.accessibleVersionIds(me.getId()));
 	}
 

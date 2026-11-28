@@ -67,6 +67,29 @@ public class FileDownloadService {
 		}
 	}
 
+	// === [VULN 2-2] guideline:2-2 | owner:LEAD | START ===
+	/**
+	 * 🔴 INSECURE: 토글 on 전용. 열람 권한·버전 조회 없이 요청 경로를 업로드 디렉터리에 그대로 이어붙인다.
+	 * normalize·상위 경로 차단·심볼릭 링크 검사가 없어 "../"로 업로드 디렉터리 밖 파일도 내려간다.
+	 */
+	public Download downloadUnsafe(String requested) {
+		try {
+			Path target = baseDir.resolve(requested);   // ../ 와 절대 경로가 그대로 통과한다
+			SeekableByteChannel channel = Files.newByteChannel(target, StandardOpenOption.READ);
+			try {
+				long size = channel.size();
+				return new Download(new InputStreamResource(Channels.newInputStream(channel)),
+						downloadFilename(requested), size);
+			} catch (IOException | RuntimeException e) {
+				channel.close();
+				throw e;
+			}
+		} catch (IOException | java.nio.file.InvalidPathException e) {
+			throw new VersionNotFoundException();
+		}
+	}
+	// === [VULN 2-2] END ===
+
 	static String downloadFilename(String original) {
 		if (original == null || original.isBlank()) return "download";
 		String name = original.replace('\\', '/');
