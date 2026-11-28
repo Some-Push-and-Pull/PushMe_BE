@@ -93,14 +93,14 @@ has "[1-5 ON] CORS credentials true" "$(cat /tmp/h3)" "Access-Control-Allow-Cred
 c=$(code $B/admin/documents -H "$EMPH"); chk "[3-4 ON] 사원 /admin/documents 200" 200 "$c" "$(body | head -c 150)"; has "[3-4 ON] 전체 문서 노출" "$(body)" "비공개 문서"
 c=$(code $B/management/documents -H "$EMPH"); chk "[정상] 사원 /management/documents 403" 403 "$c"
 c=$(code $B/management/documents -H "$LEADH"); chk "[정상] 팀장 /management/documents 200" 200 "$c"
-c=$(code -X POST $B/chat/sessions -H "$EMPH"); chk "[정상] 채팅 세션 생성 200" 200 "$c" "$(body)"; SID=$(jq -r .data.sessionId /tmp/body 2>/dev/null)
+c=$(code -X POST $B/chat/sessions -H "$EMPH"); chk "[정상] 채팅 세션 생성 201" 201 "$c" "$(body)"; SID=$(jq -r .data.sessionId /tmp/body 2>/dev/null)
 c=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 30 -X POST $B/ai/chat -H "$EMPH" -H "$J" -d "{\"sessionId\":$SID,\"question\":\"스모크 질문\"}")
 case "$c" in 200|502) ok "[8-1 ON] chat 경로 정상 종료 (code=$c, scope 확장 쿼리 통과)";; *) ng "[8-1 ON] chat" "code=$c $(body | head -c 200)";; esac
 
 # ---------- 인증 계열 ----------
 for i in 1 2 3 4 5 6 7; do curl -s -o /dev/null -X POST $B/auth/login -H "$J" -d '{"email":"emp@lab.test","password":"wrong"}'; done
 c=$(code -X POST $B/auth/login -H "$J" -d '{"email":"emp@lab.test","password":"1234"}'); chk "[3-2 ON] 7회 실패 후에도 로그인 200" 200 "$c" "$(body | head -c 150)"
-c=$(code -X POST $B/auth/logout -H "Cookie: $EMP_COOKIE"); chk "[정상] 로그아웃 200" 200 "$c"
+c=$(code -X POST $B/auth/logout -H "$EMPH" -H "Cookie: $EMP_COOKIE"); chk "[정상] 로그아웃 200" 200 "$c" "$(body)"
 c=$(code -X POST $B/auth/refresh -H "Cookie: $EMP_COOKIE"); chk "[4-2 ON] 로그아웃한 쿠키로 재발급 200" 200 "$c" "$(body | head -c 150)"
 c=$(code -X POST $B/auth/refresh -H "Cookie: $EMP_COOKIE"); chk "[4-2 ON] 같은 토큰 재사용 200 (회전 없음)" 200 "$c"
 
@@ -109,8 +109,8 @@ c=$(code -X TRACE $B/actuator/health); chk "[7-1 ON] TRACE 허용(405 아님)" 2
 c=$(code $B/actuator/env -H "$LEADH"); chk "[7-4 ON] actuator/env 200" 200 "$c" "$(body | head -c 100)"; has "[7-4 ON] env 값 노출" "$(body)" "ci-jwt-secret"
 
 # ---------- 정리 (정상 삭제 기능) ----------
-c=$(code -X DELETE $B/documents/$DOC_EMP -H "$EMPH"); chk "[정상] 사원이 자기 문서 삭제 200" 200 "$c" "$(body)"
-c=$(code -X DELETE $B/documents/$DOC1 -H "$EMPH"); chk "[4-5 ON] 사원(열람자)이 팀장 문서 삭제 200" 200 "$c" "$(body)"
+c=$(code -X DELETE $B/documents/$DOC_EMP -H "$EMPH"); chk "[정상] 사원이 자기 문서 삭제 204" 204 "$c" "$(body)"
+c=$(code -X DELETE $B/documents/$DOC1 -H "$EMPH"); chk "[4-5 ON] 사원(열람자)이 팀장 문서 삭제 204" 204 "$c" "$(body)"
 
 echo; echo "================ RESULT ================"
 printf '%s\n' "${RESULTS[@]}"
