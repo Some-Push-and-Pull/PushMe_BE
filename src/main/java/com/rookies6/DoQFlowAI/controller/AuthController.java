@@ -15,13 +15,17 @@ import com.rookies6.DoQFlowAI.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -85,6 +89,25 @@ public class AuthController {
 		httpResponse.addHeader(HttpHeaders.SET_COOKIE, refreshCookie.issue(httpRequest, tokens.refreshToken()));
 		return ApiResponse.ok(tokens);
 	}
+
+	// === [VULN 1-5] guideline:1-5 | owner:LEAD | START ===
+	/**
+	 * 🔴 INSECURE: 검증되지 않은 서버 리다이렉트. 목적지(to)를 화이트리스트와 대조하지 않고 302로 보낸다.
+	 * OFF면 경로 자체가 없는 것처럼 404. SecurityConfig에서 토글 ON일 때만 인증 없이 열린다 (피싱 링크 시나리오).
+	 * → GET /api/auth/go?to=https://evil.example/login
+	 */
+	@GetMapping("/go")
+	public ResponseEntity<Void> go(@RequestParam("to") String to) {
+		if (!vulnToggle.on("1-5")) {
+			throw new BusinessException(ErrorCode.NOT_FOUND);
+		}
+		try {
+			return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(to)).build();
+		} catch (IllegalArgumentException e) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid redirect target");
+		}
+	}
+	// === [VULN 1-5] END ===
 
 	/** 로그아웃 — 쿠키의 Refresh Token을 폐기하고 쿠키를 지운다. 쿠키가 없어도 성공 (멱등) */
 	@PostMapping("/logout")

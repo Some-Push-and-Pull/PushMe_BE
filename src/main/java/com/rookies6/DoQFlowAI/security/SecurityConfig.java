@@ -113,6 +113,10 @@ public class SecurityConfig {
 						// 🔴 ON: content-open 보조 경로를 인증 없이 공개 / 🟢 OFF: 매처가 false라 anyRequest().authenticated()에 걸림
 						.requestMatchers(req -> vulnToggle.on("4-4") && req.getRequestURI().endsWith("/content-open")).permitAll()
 						// === [VULN 4-4] END ===
+						// === [VULN 1-5] guideline:1-5 | owner:LEAD | START ===
+						// 🔴 ON: /auth/go 리다이렉트를 인증 없이 공개 (피싱 링크) / 🟢 OFF: 매처가 false라 인증 필요(컨트롤러는 404)
+						.requestMatchers(req -> vulnToggle.on("1-5") && req.getRequestURI().endsWith("/auth/go")).permitAll()
+						// === [VULN 1-5] END ===
 						.anyRequest().authenticated())
 				.exceptionHandling(ex -> ex
 						// 필터 단계의 401·403도 컨트롤러와 같은 오류 봉투로 내린다
@@ -142,11 +146,21 @@ public class SecurityConfig {
 	@Bean
 	CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration config = new CorsConfiguration();
-		config.setAllowedOrigins(allowedOrigins);
+		// === [VULN 1-5] guideline:1-5 | owner:LEAD | START ===
+		if (vulnToggle.on("1-5")) {   // 🔴 INSECURE
+			// 모든 출처 허용 + 자격증명 전송 허용 (기준 문서 1-5: Access-Control-Allow-Origin * / Allow-Credentials true 금지)
+			// 임의 사이트의 스크립트가 쿠키(Refresh Token)를 실어 /auth/refresh를 호출할 수 있다
+			config.setAllowedOriginPatterns(List.of("*"));
+			config.setAllowCredentials(true);
+			config.setAllowedHeaders(List.of("*"));
+		} else {                       // 🟢 SECURE (원본 그대로)
+			config.setAllowedOrigins(allowedOrigins);
+			config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+			config.setAllowCredentials(false);
+		}
+		// === [VULN 1-5] END ===
 		config.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
-		config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 		config.setExposedHeaders(List.of("X-Trace-Id"));
-		config.setAllowCredentials(false);
 		config.setMaxAge(3600L);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
