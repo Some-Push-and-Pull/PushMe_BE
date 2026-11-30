@@ -2,6 +2,7 @@ package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -19,6 +20,7 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.core5.util.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /** TLS 검증 유지, 프록시/리다이렉트/쿠키/인증 전달 없이 공개 원본을 가져온다. */
@@ -32,10 +34,17 @@ public class UrlFetchClient {
 		return thread;
 	});
 
-	public UrlFetchClient() {
+	@Autowired
+	public UrlFetchClient(VulnToggle vulnToggle) {
 		var resolver = new SystemDefaultDnsResolver() {
 			@Override public InetAddress[] resolve(String host) throws UnknownHostException {
 				InetAddress[] addresses = super.resolve(host);
+				// === [VULN 1-4] guideline:1-4 | owner:LEAD | START ===
+				if (vulnToggle.on("1-4")) {   // 🔴 INSECURE: 사설·루프백·링크로컬 주소로도 연결 (내부망 SSRF)
+					return addresses;
+				}
+				// 🟢 SECURE (원본 그대로)
+				// === [VULN 1-4] END ===
 				if (addresses.length == 0 || Arrays.stream(addresses).anyMatch(a -> !UrlImportPolicy.isPublicAddress(a))) {
 					throw new UnknownHostException("URL import blocked a non-public address");
 				}
@@ -46,10 +55,18 @@ public class UrlFetchClient {
 				.setMaxConnTotal(4).setMaxConnPerRoute(2)
 				.setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(Timeout.ofSeconds(3))
 						.setSocketTimeout(Timeout.ofSeconds(10)).build()).build();
-		client = HttpClients.custom().setConnectionManager(connections)
-				.disableRedirectHandling().disableAutomaticRetries().disableCookieManagement().disableContentCompression()
+		var builder = HttpClients.custom().setConnectionManager(connections)
+				.disableAutomaticRetries().disableCookieManagement().disableContentCompression()
 				.setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(Timeout.ofSeconds(10))
-						.setConnectionRequestTimeout(Timeout.ofSeconds(1)).build()).build();
+						.setConnectionRequestTimeout(Timeout.ofSeconds(1)).build());
+		// === [VULN 1-4] guideline:1-4 | owner:LEAD | START ===
+		if (vulnToggle.on("1-4")) {   // 🔴 INSECURE: 리다이렉트를 따라감 (단축 URL·허용 도메인을 거친 우회)
+			// 리다이렉트 처리를 끄지 않는다
+		} else {                       // 🟢 SECURE (원본 그대로)
+			builder.disableRedirectHandling();
+		}
+		// === [VULN 1-4] END ===
+		client = builder.build();
 	}
 
 	// 응답 상태·크기 제한을 네트워크 없이 검증하기 위한 주입 지점.
