@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.rookies6.DoQFlowAI.dto.request.RankChangeRequest;
 import com.rookies6.DoQFlowAI.dto.response.AdminUserPasswordResetResponse;
 import com.rookies6.DoQFlowAI.dto.response.AdminUserResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
@@ -142,5 +143,39 @@ class AdminUserServiceTest {
 		verify(tokens).revokeAllByUserId(1L);
 		verify(audit, never()).log(any(), any(), any(), any(), any(),
 				argThat(d -> d != null && d.contains(result.tempPassword())));
+	}
+
+	// ===== 직급 변경 < API 38 > =====
+
+	@Test
+	void adminChangesRankOnly() {
+		AdminUserResponse row = (AdminUserResponse) service.changeRank(admin, staff.getPublicId(), new RankChangeRequest(2));
+		assertThat(row.rankLevel()).isEqualTo(2);
+		assertThat(staff.getRole()).isEqualTo(UserRole.USER);   // 역할은 그대로
+	}
+
+	@Test
+	void nonAdminCannotChangeRank() {
+		assertThatThrownBy(() -> service.changeRank(staff, staff.getPublicId(), new RankChangeRequest(2)))
+				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
+		assertThat(staff.getRankLevel()).isEqualTo(1);
+	}
+
+	@Test
+	void invalidRankAndWithdrawnAreRejected() {
+		for (int bad : new int[] {0, 3, -1}) {
+			assertThatThrownBy(() -> service.changeRank(admin, staff.getPublicId(), new RankChangeRequest(bad)))
+					.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
+		}
+		staff.withdraw();
+		assertThatThrownBy(() -> service.changeRank(admin, staff.getPublicId(), new RankChangeRequest(2)))
+				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
+		assertThat(staff.getRankLevel()).isEqualTo(1);
+	}
+
+	@Test
+	void adminAccountRankCannotChange() {
+		assertThatThrownBy(() -> service.changeRank(admin, admin.getPublicId(), new RankChangeRequest(2)))
+				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND);
 	}
 }

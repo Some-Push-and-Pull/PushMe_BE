@@ -1,25 +1,29 @@
 // 소유: P1 본영
 package com.rookies6.DoQFlowAI.controller;
 
+import com.rookies6.DoQFlowAI.dto.request.RankChangeRequest;
 import com.rookies6.DoQFlowAI.dto.response.AdminUserPasswordResetResponse;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import com.rookies6.DoQFlowAI.security.CurrentUser;
 import com.rookies6.DoQFlowAI.service.AdminUserService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 관리자 사용자 관리 API < API 39~42 > — 모두 ADMIN만, 경로의 userId는 publicId(UUID)
+ * 관리자 사용자 관리 API < API 39~42 >, 직급 변경 < API 38 > — 모두 ADMIN만, 경로의 userId는 publicId(UUID)
  */
 @RestController
 @RequestMapping("/admin/users")
@@ -57,5 +61,12 @@ public class AdminUserController {
 			@PathVariable @Size(max = 36) String userId) {
 		return ApiResponse.ok(adminUserService.resetPassword(me, userId),
 				"임시 비밀번호는 지금 한 번만 볼 수 있어요. 사용자에게 직접 전달해 주세요.");
+	}
+
+	/** < API 38 > 직급 변경 — ADMIN만, 요청 { rankLevel: 1 | 2 }, 응답은 39 항목 */
+	@PatchMapping("/{userId}/rank")
+	public ApiResponse<?> changeRank(@CurrentUser AppUser me, @PathVariable @Size(max = 36) String userId,
+			@Valid @RequestBody RankChangeRequest request) {
+		return ApiResponse.ok(adminUserService.changeRank(me, userId, request), "직급을 변경했어요.");
 	}
 }

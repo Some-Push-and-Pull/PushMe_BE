@@ -105,6 +105,11 @@ public class AppUser extends BaseTimeEntity {
 		}
 	}
 
+	/** 관리자 직급 변경 < API 38 >. 직급만 바꾸고 역할(role)은 바꾸지 않는다. 값 검사는 서비스가 한다 */
+	public void changeRankLevel(int rankLevel) {
+		this.rankLevel = rankLevel;
+	}
+
 	/** 관리자 정지 해제. 탈퇴 계정은 되살리지 않는다 */
 	public void reactivate() {
 		if (this.status == UserStatus.SUSPENDED) {
