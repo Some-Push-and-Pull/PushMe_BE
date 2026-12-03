@@ -61,7 +61,7 @@ class BoardControllerTest {
 		assertThat(response.success()).isTrue();
 		assertThat(response.data().content()).hasSize(1);
 		assertThat(response.data().content().get(0).title()).isEqualTo("공지 제목");
-		verify(boardService).getPosts("notice", null, "latest", 0, 10, isNull());
+		verify(boardService).getPosts(eq("notice"), isNull(), eq("latest"), eq(0), eq(10), isNull());
 	}
 
 	@Test
