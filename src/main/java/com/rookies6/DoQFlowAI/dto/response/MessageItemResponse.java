@@ -3,7 +3,7 @@ package com.rookies6.DoQFlowAI.dto.response;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.Message;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 쪽지 목록 한 줄 < API 43, 44 > { messageId, peerId, peerName, peerRankLevel, preview, read, createdAt }
@@ -16,13 +16,13 @@ public record MessageItemResponse(
 		int peerRankLevel,
 		String preview,
 		boolean read,
-		LocalDateTime createdAt
+		Instant createdAt
 ) {
 	static final int PREVIEW_MAX = 60;
 
 	public static MessageItemResponse of(Message m, AppUser peer) {
 		return new MessageItemResponse(m.getId(), peer.getPublicId(), peer.getName(), peer.getRankLevel(),
-				preview(m.getBody()), m.getReadAt() != null, m.getCreatedAt());
+				preview(m.getBody()), m.getReadAt() != null, ApiTime.toInstant(m.getCreatedAt()));
 	}
 
 	static String preview(String body) {
