@@ -1,7 +1,7 @@
 // 소유: P1 본영
 package com.rookies6.DoQFlowAI.dto.response;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 승인 결과 < API 35 승인 > — 34 항목 + tempPassword (현준(P4)과 합의한 응답)
@@ -12,8 +12,8 @@ public record PasswordResetDecisionResponse(
 		String name,
 		String maskedEmail,
 		String status,
-		LocalDateTime requestedAt,
-		LocalDateTime handledAt,
+		Instant requestedAt,
+		Instant handledAt,
 		String tempPassword
 ) {
 	public static PasswordResetDecisionResponse of(PasswordResetRequestResponse item, String tempPassword) {
