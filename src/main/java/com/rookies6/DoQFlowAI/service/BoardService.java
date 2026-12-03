@@ -122,7 +122,7 @@ public class BoardService {
 				.category(category)
 				.author(author)
 				.title(request.title().trim())
-				.content(request.content())
+				.content(request.body())
 				.build());
 
 		auditService.log(
