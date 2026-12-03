@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.dto.request.ShareLinkCreateRequest;
+import com.rookies6.DoQFlowAI.dto.response.ApiTime;
 import com.rookies6.DoQFlowAI.dto.response.ShareLinkCreateResponse;
 import com.rookies6.DoQFlowAI.dto.response.ShareLinkResponse;
 import com.rookies6.DoQFlowAI.dto.response.SharedDocumentResponse;
@@ -75,7 +76,7 @@ public class ShareLinkService {
 				"documentId=" + documentId + ", days=" + request.expiresInDays()
 		);
 
-		return new ShareLinkCreateResponse(saved.getId(), token, saved.getExpiresAt());
+		return new ShareLinkCreateResponse(saved.getId(), token, ApiTime.toInstant(saved.getExpiresAt()));
 	}
 
 	public List<ShareLinkResponse> list(AppUser me, Long documentId) {
@@ -130,7 +131,7 @@ public class ShareLinkService {
 				document.getName(),
 				latestReady.getVersionNo(),
 				latestReady.getContentText(),
-				link.getExpiresAt()
+				ApiTime.toInstant(link.getExpiresAt())
 		);
 	}
 
