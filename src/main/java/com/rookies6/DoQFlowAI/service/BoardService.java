@@ -23,6 +23,7 @@ import com.rookies6.DoQFlowAI.repository.BoardCommentRepository;
 import com.rookies6.DoQFlowAI.repository.BoardPostRepository;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -48,10 +49,12 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(readOnly = true)
 public class BoardService {
 
-	private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-			"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "zip", "png", "jpg", "jpeg", "gif"
+		private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
+			"pdf", "docx", "txt", "md", "csv", "json", "xml", "yaml", "yml", "log"
 	);
 	private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
+	private static final int MAX_ATTACHMENTS_PER_POST = 10;
+	private static final int MAX_FILENAME_LENGTH = 255;
 	private static final int LEADER_RANK_LEVEL = 2;
 
 	private final BoardPostRepository postRepository;
@@ -365,13 +368,21 @@ public class BoardService {
 		return Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
 	}
 
-	private String sanitizeFilename(String rawName) {
+		private String sanitizeFilename(String rawName) {
 		if (rawName == null || rawName.isBlank()) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "파일명 누락");
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "파일명이 올바르지 않습니다.");
 		}
-		String cleaned = Paths.get(rawName).getFileName().toString().replaceAll("[\\r\\n]", "").trim();
+		String cleaned;
+		try {
+			cleaned = Paths.get(rawName).getFileName().toString().replaceAll("[\\r\\n]", "").trim();
+		} catch (InvalidPathException e) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "파일명이 올바르지 않습니다.");
+		}
 		if (cleaned.isEmpty() || cleaned.equals(".") || cleaned.equals("..")) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "잘못된 파일명");
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "파일명이 올바르지 않습니다.");
+		}
+		if (cleaned.length() > MAX_FILENAME_LENGTH) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "파일명은 255자 이하여야 합니다.");
 		}
 		return cleaned;
 	}
