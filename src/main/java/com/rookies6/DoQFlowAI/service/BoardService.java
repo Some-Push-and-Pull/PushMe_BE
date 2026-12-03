@@ -203,15 +203,6 @@ public class BoardService {
 				.body(request.body())
 				.build());
 
-		auditService.log(
-				AuditEventType.BOARD_COMMENT_CREATE,
-				AuditResult.SUCCESS,
-				author.getId(),
-				"BOARD_COMMENT",
-				saved.getId(),
-				"postId=" + postId
-		);
-
 		return BoardCommentResponse.from(saved, author.getId());
 	}
 
@@ -300,7 +291,7 @@ public class BoardService {
 	}
 
 	public AttachmentDownloadPayload downloadAttachment(Long attachmentId, String principalName) {
-		Long actorId = resolveOptionalUserId(principalName);
+		resolveOptionalUserId(principalName);
 		BoardAttachment attachment = attachmentRepository.findById(attachmentId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "첨부파일 없음: attachmentId=" + attachmentId));
 
@@ -317,14 +308,6 @@ public class BoardService {
 
 		try {
 			Resource resource = new UrlResource(filePath.toUri());
-			auditService.log(
-					AuditEventType.BOARD_ATTACHMENT_DOWNLOAD,
-					AuditResult.SUCCESS,
-					actorId,
-					"BOARD_ATTACHMENT",
-					attachmentId,
-					"attachmentId=" + attachmentId
-			);
 			return new AttachmentDownloadPayload(
 					resource,
 					attachment.getOriginalFilename(),
