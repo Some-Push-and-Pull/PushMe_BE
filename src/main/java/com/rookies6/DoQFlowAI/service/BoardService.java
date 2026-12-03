@@ -146,7 +146,17 @@ public class BoardService {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "게시글 수정 권한 없음: postId=" + postId + ", userId=" + actor.getId());
 		}
 
-		post.update(request.title().trim(), request.content());
+				if (request.title() == null && request.body() == null) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "수정할 제목 또는 본문을 입력해 주세요.");
+		}
+		if (request.title() != null && request.title().isBlank()) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "제목을 입력해 주세요.");
+		}
+		if (request.body() != null && request.body().isBlank()) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "내용을 입력해 주세요.");
+		}
+
+		post.update(request.title() == null ? null : request.title().trim(), request.body());
 		List<BoardAttachmentResponse> attachments = attachmentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
 				.map(BoardAttachmentResponse::from)
 				.toList();
