@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,6 +24,7 @@ import com.rookies6.DoQFlowAI.repository.RefreshTokenRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,67 +32,80 @@ import org.springframework.test.util.ReflectionTestUtils;
 /** 비밀번호 변경 단위 테스트 < API 32 > — 가짜 Repository, 실제 BCrypt(빠른 강도) */
 class PasswordServiceTest {
 
-    private static final long USER_ID = 11L;
+	private static final long USER_ID = 11L;
 
-    private AppUserRepository users;
-    private RefreshTokenRepository tokens;
-    private AuditService audit;
-    private PasswordEncoder encoder;
-    private PasswordService service;
-    private AppUser user;
+	private AppUserRepository users;
+	private RefreshTokenRepository tokens;
+	private AuditService audit;
+	private PasswordEncoder encoder;
+	private PasswordService service;
+	private AppUser user;
 
-    @BeforeEach
-    void setUp() {
-        users = mock(AppUserRepository.class);
-        tokens = mock(RefreshTokenRepository.class);
-        audit = mock(AuditService.class);
-        encoder = new BCryptPasswordEncoder(4);
-        service = new PasswordService(users, tokens, encoder, audit);
+	@BeforeEach
+	void setUp() {
+		users = mock(AppUserRepository.class);
+		tokens = mock(RefreshTokenRepository.class);
+		audit = mock(AuditService.class);
+		encoder = new BCryptPasswordEncoder(4);
+		service = new PasswordService(users, tokens, encoder, audit);
 
-        user = AppUser.builder().email("staff@example.com")
-                .passwordHash(encoder.encode("oldPass123")).name("사원").rankLevel(1).build();
-        ReflectionTestUtils.setField(user, "id", USER_ID);
-        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
-    }
+		user = AppUser.builder().email("staff@example.com")
+				.passwordHash(encoder.encode("oldPass123")).name("사원").rankLevel(1).build();
+		ReflectionTestUtils.setField(user, "id", USER_ID);
+		when(users.findById(USER_ID)).thenReturn(Optional.of(user));
+	}
 
-    @Test
-    void changesPasswordAndRevokesAllSessions() {
-        service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
+	@Test
+	void changesPasswordAndRevokesAllSessions() {
+		service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
 
-        assertThat(encoder.matches("newPass456", user.getPasswordHash())).isTrue();
-        verify(tokens).revokeAllByUserId(USER_ID);
-        verify(audit).log(eq(AuditEventType.PASSWORD_CHANGE), eq(AuditResult.SUCCESS),
-                eq(USER_ID), eq("APP_USER"), eq(USER_ID), any());
-    }
+		assertThat(encoder.matches("newPass456", user.getPasswordHash())).isTrue();
+		assertThat(user.isMustChangePassword()).isFalse();
+		verify(tokens).revokeAllByUserId(USER_ID);
+		verify(audit).log(eq(AuditEventType.PASSWORD_CHANGE), eq(AuditResult.SUCCESS),
+				eq(USER_ID), eq("APP_USER"), eq(USER_ID), any());
+	}
 
-    @Test
-    void wrongCurrentPasswordIsRejectedWithoutChange() {
-        String before = user.getPasswordHash();
+	@Test
+	void revokesSessionsBeforeChangingReloadedUser() {
+		// revokeAllByUserId가 영속성 컨텍스트를 비우므로, 폐기 뒤에 사용자를 다시 읽어서 바꿔야 저장된다.
+		// flush는 쓰지 않는다(감사 로그 REQUIRES_NEW와 app_user 행 잠금이 엇갈려 Lock wait timeout)
+		service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
+		InOrder order = inOrder(users, tokens);
+		order.verify(users).findById(USER_ID);
+		order.verify(tokens).revokeAllByUserId(USER_ID);
+		order.verify(users).findById(USER_ID);
+		verify(users, never()).flush();
+	}
 
-        assertThatThrownBy(() -> service.change(USER_ID, new PasswordChangeRequest("wrong123", "newPass456")))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.CURRENT_PASSWORD_MISMATCH);
+	@Test
+	void wrongCurrentPasswordIsRejectedWithoutChange() {
+		String before = user.getPasswordHash();
 
-        assertThat(user.getPasswordHash()).isEqualTo(before);
-        verify(tokens, never()).revokeAllByUserId(anyLong());
-        verify(audit).log(eq(AuditEventType.PASSWORD_CHANGE), eq(AuditResult.FAILURE),
-                eq(USER_ID), eq("APP_USER"), eq(USER_ID), any());
-    }
+		assertThatThrownBy(() -> service.change(USER_ID, new PasswordChangeRequest("wrong123", "newPass456")))
+				.isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException) e).getErrorCode())
+				.isEqualTo(ErrorCode.CURRENT_PASSWORD_MISMATCH);
 
-    @Test
-    void sameAsCurrentPasswordIsRejected() {
-        assertThatThrownBy(() -> service.change(USER_ID, new PasswordChangeRequest("oldPass123", "oldPass123")))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.VALIDATION_ERROR);
-        verify(tokens, never()).revokeAllByUserId(anyLong());
-    }
+		assertThat(user.getPasswordHash()).isEqualTo(before);
+		verify(tokens, never()).revokeAllByUserId(anyLong());
+		verify(audit).log(eq(AuditEventType.PASSWORD_CHANGE), eq(AuditResult.FAILURE),
+				eq(USER_ID), eq("APP_USER"), eq(USER_ID), any());
+	}
 
-    @Test
-    void auditNeverContainsPassword() {
-        service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
-        verify(audit, never()).log(any(), any(), any(), any(), any(),
-                argThat(d -> d != null && (d.contains("newPass456") || d.contains("oldPass123"))));
-    }
+	@Test
+	void sameAsCurrentPasswordIsRejected() {
+		assertThatThrownBy(() -> service.change(USER_ID, new PasswordChangeRequest("oldPass123", "oldPass123")))
+				.isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException) e).getErrorCode())
+				.isEqualTo(ErrorCode.VALIDATION_ERROR);
+		verify(tokens, never()).revokeAllByUserId(anyLong());
+	}
+
+	@Test
+	void auditNeverContainsPassword() {
+		service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
+		verify(audit, never()).log(any(), any(), any(), any(), any(),
+				argThat(d -> d != null && (d.contains("newPass456") || d.contains("oldPass123"))));
+	}
 }
