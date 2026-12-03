@@ -1,6 +1,7 @@
 // 소유: P2
 package com.rookies6.DoQFlowAI.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.BoardCategory;
 import com.rookies6.DoQFlowAI.entity.BoardPost;
@@ -17,12 +18,15 @@ public record BoardPostDetailResponse(
 		boolean mine,
 		LocalDateTime createdAt,
 		LocalDateTime updatedAt,
-		List<BoardAttachmentResponse> attachments
+		List<BoardAttachmentResponse> attachments,
+		@JsonInclude(JsonInclude.Include.NON_NULL)
+		String authorEmail
 ) {
 	public static BoardPostDetailResponse from(
 			BoardPost post,
 			Long currentUserId,
-			List<BoardAttachmentResponse> attachments) {
+			List<BoardAttachmentResponse> attachments,
+			boolean exposeAuthorEmail) {
 		BoardCategory cat = post.getCategory();
 		AppUser author = post.getAuthor();
 		boolean isMine = currentUserId != null
@@ -38,7 +42,8 @@ public record BoardPostDetailResponse(
 				isMine,
 				post.getCreatedAt(),
 				post.getUpdatedAt(),
-				attachments
+				attachments,
+				exposeAuthorEmail && author != null ? author.getEmail() : null
 		);
 	}
 }
