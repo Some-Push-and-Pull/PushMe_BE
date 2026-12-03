@@ -1,7 +1,6 @@
 // 소유: P2
 package com.rookies6.DoQFlowAI.service;
 
-import com.rookies6.DoQFlowAI.config.VulnToggle;
 import com.rookies6.DoQFlowAI.dto.request.BoardCommentCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostUpdateRequest;
@@ -36,6 +35,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -59,7 +59,6 @@ public class BoardService {
 	private final BoardAttachmentRepository attachmentRepository;
 	private final AppUserRepository userRepository;
 	private final AuditService auditService;
-	private final VulnToggle vulnToggle;
 
 	@Value("${app.board.upload-dir:uploads/board}")
 	private String uploadDir;
@@ -90,11 +89,11 @@ public class BoardService {
 				.map(post -> BoardPostSummaryResponse.from(
 						post,
 						currentUserId,
-						(int) commentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(post.getId()).size(),
+						commentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(post.getId()).size(),
 						(int) attachmentRepository.countByPostId(post.getId())))
 				.toList();
 
-		return new org.springframework.data.domain.PageImpl<>(
+		return new PageImpl<>(
 				mapped,
 				pageable,
 				mapped.size()
@@ -118,13 +117,6 @@ public class BoardService {
 		if (category == BoardCategory.NOTICE && author.getRankLevel() < LEADER_RANK_LEVEL) {
 			throw new BusinessException(ErrorCode.FORBIDDEN, "공지사항 작성 권한 없음: userId=" + author.getId());
 		}
-
-		// === [VULN 1-2] guideline:1-2 | owner:P2 | START ===
-		// 토글 on 시 입력값 정제 생략 분기 자리
-		if (vulnToggle.on("1-2")) {
-			// 취약 분기 구현 영역
-		}
-		// === [VULN 1-2] END ===
 
 		BoardPost saved = postRepository.save(BoardPost.builder()
 				.category(category)
@@ -150,12 +142,9 @@ public class BoardService {
 		AppUser actor = requireUser(principalName);
 		BoardPost post = findPostOrThrow(postId);
 
-		// === [VULN 4-3] guideline:4-3 | owner:P2 | START ===
-		boolean bypassOwnerCheck = vulnToggle.on("4-3");
-		if (!bypassOwnerCheck && !isAuthor(post.getAuthor(), actor.getId())) {
+		if (!isAuthor(post.getAuthor(), actor.getId())) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "게시글 수정 권한 없음: postId=" + postId + ", userId=" + actor.getId());
 		}
-		// === [VULN 4-3] END ===
 
 		post.update(request.title().trim(), request.content());
 		List<BoardAttachmentResponse> attachments = attachmentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
@@ -179,12 +168,9 @@ public class BoardService {
 		AppUser actor = requireUser(principalName);
 		BoardPost post = findPostOrThrow(postId);
 
-		// === [VULN 4-3] guideline:4-3 | owner:P2 | START ===
-		boolean bypassOwnerCheck = vulnToggle.on("4-3");
-		if (!bypassOwnerCheck && !isAuthor(post.getAuthor(), actor.getId())) {
+		if (!isAuthor(post.getAuthor(), actor.getId())) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "게시글 삭제 권한 없음: postId=" + postId + ", userId=" + actor.getId());
 		}
-		// === [VULN 4-3] END ===
 
 		postRepository.delete(post);
 
@@ -235,12 +221,9 @@ public class BoardService {
 		BoardComment comment = commentRepository.findById(commentId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "댓글 없음: commentId=" + commentId));
 
-		// === [VULN 4-3] guideline:4-3 | owner:P2 | START ===
-		boolean bypassOwnerCheck = vulnToggle.on("4-3");
-		if (!bypassOwnerCheck && !isAuthor(comment.getAuthor(), actor.getId())) {
+		if (!isAuthor(comment.getAuthor(), actor.getId())) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "댓글 삭제 권한 없음: commentId=" + commentId + ", userId=" + actor.getId());
 		}
-		// === [VULN 4-3] END ===
 
 		commentRepository.delete(comment);
 
@@ -272,16 +255,12 @@ public class BoardService {
 		String originalFilename = sanitizeFilename(file.getOriginalFilename());
 		String extension = extractExtension(originalFilename);
 
-		// === [VULN 2-1] guideline:2-1 | owner:P2 | START ===
-		if (!vulnToggle.on("2-1")) {
-			if (file.getSize() > MAX_FILE_SIZE) {
-				throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "첨부파일 용량 초과: size=" + file.getSize());
-			}
-			if (!ALLOWED_EXTENSIONS.contains(extension)) {
-				throw new BusinessException(ErrorCode.VALIDATION_ERROR, "허용되지 않는 확장자: ext=" + extension);
-			}
+		if (file.getSize() > MAX_FILE_SIZE) {
+			throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "첨부파일 용량 초과: size=" + file.getSize());
 		}
-		// === [VULN 2-1] END ===
+		if (!ALLOWED_EXTENSIONS.contains(extension)) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "허용되지 않는 확장자: ext=" + extension);
+		}
 
 		String storedFilename = UUID.randomUUID() + (extension.isEmpty() ? "" : "." + extension);
 		Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
@@ -328,11 +307,9 @@ public class BoardService {
 		Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
 		Path filePath = baseDir.resolve(attachment.getStoredFilename()).normalize();
 
-		// === [VULN 2-2] guideline:2-2 | owner:P2 | START ===
-		if (!vulnToggle.on("2-2") && !filePath.startsWith(baseDir)) {
+		if (!filePath.startsWith(baseDir)) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "경로 이탈 시도 차단: attachmentId=" + attachmentId);
 		}
-		// === [VULN 2-2] END ===
 
 		if (!Files.exists(filePath) || !Files.isReadable(filePath)) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "실제 파일 없음: attachmentId=" + attachmentId);
