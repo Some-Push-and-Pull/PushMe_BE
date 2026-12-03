@@ -46,7 +46,16 @@ public class SecurityConfig {
 			"/auth/login",
 			"/auth/refresh",
 			"/actuator/health",
-			"/actuator/info"
+			"/actuator/info",
+			// === [FEAT account] owner:P1 | START ===
+			// 비밀번호 초기화 요청(로그인 없이 이메일로 요청). 승인과 목록은 관리자 API(/admin/reset-requests/**)라 공개하지 않는다.
+			// 메일을 보내지 않는 관리자 승인 방식이라 lab과 AWS 모두 같은 동작이다
+			"/auth/reset-requests",
+			// === [FEAT account] END ===
+			// === [FEAT share] owner:P2 | START ===
+			// 공유 링크로 문서 보기(로그인 없이, 읽기만). 토큰 검증은 컨트롤러에서 한다
+			"/share/**"
+			// === [FEAT share] END ===
 	};
 
 	private final JwtProvider jwtProvider;
@@ -112,6 +121,12 @@ public class SecurityConfig {
 						// === [VULN 4-4] guideline:4-4 | owner:P3 | START ===
 						// 🔴 ON: content-open 보조 경로를 인증 없이 공개 / 🟢 OFF: 매처가 false라 anyRequest().authenticated()에 걸림
 						.requestMatchers(req -> vulnToggle.on("4-4") && req.getRequestURI().endsWith("/content-open")).permitAll()
+						// === [VULN 4-4] END ===
+						// === [VULN 4-4] guideline:4-4 | owner:P2 | START ===
+						// 🔴 ON: 게시판 API(/board/**)를 인증 없이 공개 / 🟢 OFF: 매처가 false라 인증 필요
+						.requestMatchers(req -> vulnToggle.on("4-4")
+								&& (req.getRequestURI().equals(req.getContextPath() + "/board")
+										|| req.getRequestURI().startsWith(req.getContextPath() + "/board/"))).permitAll()
 						// === [VULN 4-4] END ===
 						// === [VULN 1-5] guideline:1-5 | owner:LEAD | START ===
 						// 🔴 ON: /auth/go 리다이렉트를 인증 없이 공개 (피싱 링크) / 🟢 OFF: 매처가 false라 인증 필요(컨트롤러는 404)

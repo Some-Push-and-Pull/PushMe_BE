@@ -141,6 +141,15 @@ public class AuthService {
 			throw new InvalidCredentialsException("password mismatch: userId=" + user.getId());
 		}
 
+		// === [FEAT account] owner:P1 | START ===
+		// 비밀번호가 맞아도 탈퇴 또는 정지 계정은 토큰을 내주지 않는다
+		if (!user.isActive()) {
+			audit.log(AuditEventType.LOGIN_FAILURE, AuditResult.FAILURE,
+					user.getId(), "APP_USER", user.getId(), "inactive account(" + user.getStatus() + "): " + masked);
+		}
+		ensureActive(user);
+		// === [FEAT account] END ===
+
 		loginAttempt.recordSuccess(user);
 		audit.log(AuditEventType.LOGIN_SUCCESS, AuditResult.SUCCESS,
 				user.getId(), "APP_USER", user.getId(), "login: " + masked);
@@ -154,6 +163,10 @@ public class AuthService {
 	 * DB에는 SHA-256 해시를 넣는다. token_hash가 CHAR(64)인 이유다.
 	 */
 	private TokenResponse issueTokens(AppUser user) {
+		// === [FEAT account] owner:P1 | START ===
+		// 토큰 재발급(refresh)도 여기를 지나므로, 탈퇴 또는 정지 뒤에는 새 토큰이 나가지 않는다
+		ensureActive(user);
+		// === [FEAT account] END ===
 		String accessToken = jwtProvider.createAccessToken(user.getPublicId());
 		String refreshToken = randomToken();
 
@@ -165,6 +178,22 @@ public class AuthService {
 
 		return TokenResponse.of(accessToken, refreshToken, user);
 	}
+
+	// === [FEAT account] owner:P1 | START ===
+	/**
+	 * 계정 상태 확인. 탈퇴 계정은 미가입과 같은 응답(401 INVALID_CREDENTIALS)으로 숨기고,
+	 * 정지 계정은 비밀번호가 확인된 뒤에만 이 메서드에 오므로 정지 사실을 알려준다(403).
+	 */
+	private static void ensureActive(AppUser user) {
+		switch (user.getStatus()) {
+			case ACTIVE -> { }
+			case SUSPENDED -> throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED,
+					"suspended account: userId=" + user.getId());
+			default -> throw new InvalidCredentialsException(
+					"inactive account(" + user.getStatus() + "): userId=" + user.getId());
+		}
+	}
+	// === [FEAT account] END ===
 
 	/** 256비트 난수. 예측 가능한 값이면 남의 세션을 만들어낼 수 있다 */
 	private static String randomToken() {

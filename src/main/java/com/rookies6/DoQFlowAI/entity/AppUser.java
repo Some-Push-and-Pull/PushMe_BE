@@ -2,6 +2,8 @@ package com.rookies6.DoQFlowAI.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -43,14 +45,62 @@ public class AppUser extends BaseTimeEntity {
 
 	private LocalDateTime lockedUntil;
 
+	// === [FEAT account] owner:P1 | START ===
+	/** 계정 상태 (V4__user_status_role.sql). ACTIVE만 로그인과 토큰 재발급이 된다 */
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private UserStatus status;
+
+	/** 시스템 역할 (V4__user_status_role.sql). 직급과 다르다. JWT에는 넣지 않는다 */
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 10)
+	private UserRole role;
+	// === [FEAT account] END ===
+
+	/**
+	 * role은 넣지 않으면 USER다. 회원가입은 role을 넘기지 않으므로 항상 USER로 만들어진다.
+	 * ADMIN은 lab의 LabAdminInitializer만 넘긴다.
+	 */
 	@Builder
-	private AppUser(String email, String passwordHash, String name, int rankLevel) {
+	private AppUser(String email, String passwordHash, String name, int rankLevel, UserRole role) {
 		this.publicId = UUID.randomUUID().toString();
 		this.email = email;
 		this.passwordHash = passwordHash;
 		this.name = name;
 		this.rankLevel = rankLevel;
+		// === [FEAT account] owner:P1 | START ===
+		this.status = UserStatus.ACTIVE;
+		this.role = (role == null) ? UserRole.USER : role;
+		// === [FEAT account] END ===
 	}
+
+	// === [FEAT account] owner:P1 | START ===
+	public boolean isActive() {
+		return status == UserStatus.ACTIVE;
+	}
+
+	/** 관리자 판정은 이 값(DB)으로만 한다. 토큰이나 요청 값을 믿지 않는다 */
+	public boolean isAdmin() {
+		return role == UserRole.ADMIN;
+	}
+
+	/** 본인 탈퇴. 행은 지우지 않는다(하위 데이터 FK가 RESTRICT) */
+	public void withdraw() {
+		this.status = UserStatus.WITHDRAWN;
+	}
+
+	/** 관리자 정지 */
+	public void suspend() {
+		this.status = UserStatus.SUSPENDED;
+	}
+
+	/** 관리자 정지 해제. 탈퇴 계정은 되살리지 않는다 */
+	public void reactivate() {
+		if (this.status == UserStatus.SUSPENDED) {
+			this.status = UserStatus.ACTIVE;
+		}
+	}
+	// === [FEAT account] END ===
 
 		/** 잠금 중인가 < API 4.2 > */
 	public boolean isLocked() {

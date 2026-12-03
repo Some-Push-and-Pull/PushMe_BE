@@ -24,7 +24,21 @@ public enum ErrorCode {
 	RATE_LIMIT_EXCEEDED(429, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
 	INTERNAL_ERROR(500, "일시적인 오류가 발생했습니다."),
 	URL_IMPORT_FAILED(502, "외부 문서를 가져올 수 없습니다. URL과 허용 출처를 확인해 주세요."),
-	AI_UNAVAILABLE(502, "일시적으로 답변할 수 없습니다.");
+	AI_UNAVAILABLE(502, "일시적으로 답변할 수 없습니다."),
+
+	// === [FEAT account] owner:P1 | START ===
+	// 기능 확장 0일차 기반 PR에서 한 번에 추가한다. 이후 추가는 이 블록 안에서만, PR 순서를 맞춰서 한다.
+	// 401은 프론트가 토큰 재발급 후 로그아웃으로 처리하므로, 로그인 상태에서 나는 입력 오류에는 401을 쓰지 않는다.
+	// 관리자 전용 API의 거부는 기존 FORBIDDEN(403)을 재사용한다.
+	/** 비밀번호 변경, 탈퇴의 현재 비밀번호 확인 실패 */
+	CURRENT_PASSWORD_MISMATCH(400, "현재 비밀번호가 일치하지 않습니다."),
+	/** 관리자 정지 계정의 로그인 */
+	ACCOUNT_SUSPENDED(403, "정지된 계정입니다. 관리자에게 문의하세요."),
+	/** 투표: 마감 후 투표 */
+	POLL_CLOSED(409, "마감된 투표입니다."),
+	/** 투표: 중복 투표 */
+	ALREADY_VOTED(409, "이미 투표했습니다.");
+	// === [FEAT account] END ===
 
 	private final int status;
 	private final String message;

@@ -37,5 +37,50 @@ public enum AuditEventType {
     /** 질의응답 — ChatService (정세진). 문서 ID만 남기고 질문 원문은 기록하지 않는다 */
     CHAT_QUESTION,
     /** AI 답변의 근거가 검색 범위 밖이라 답변을 버림. 범위 밖 버전 ID만 남긴다 (DB 설계서 3.3) */
-    SOURCE_CHECK_FAILED
+    SOURCE_CHECK_FAILED,
+
+    // === [FEAT account] owner:P1 | START ===
+    // 기능 확장 0일차 기반 PR에서 16개 기능 상수를 한 번에 추가한다. 이름은 바꾸지 않는다.
+    // 임시 비밀번호, 쪽지와 댓글 본문, 토큰은 detail에 남기지 않는다.
+
+    /** 계정 — 페어 A (P1 본영) */
+    PROFILE_UPDATE,
+    PASSWORD_CHANGE,
+    ACCOUNT_WITHDRAW,
+
+    /** 비밀번호 초기화(관리자 승인) — 페어 A (P1 본영) */
+    PASSWORD_RESET_REQUEST,
+    PASSWORD_RESET_APPROVE,
+    PASSWORD_RESET_REJECT,
+
+    /** 관리자 — 페어 A (P1 본영) */
+    RANK_CHANGE,
+    USER_SUSPEND,
+    USER_REACTIVATE,
+    USER_PASSWORD_RESET_ISSUE,
+
+    /** 쪽지, 투표 — 페어 A (P1 본영) */
+    MESSAGE_SEND,
+    MESSAGE_DELETE,
+    POLL_CREATE,
+    POLL_VOTE,
+    POLL_CLOSE,
+
+    /** 문서 댓글, 공유, 도구 — 페어 B (P2 예빈) */
+    COMMENT_CREATE,
+    COMMENT_DELETE,
+    SHARE_LINK_CREATE,
+    SHARE_LINK_REVOKE,
+    SHARE_LINK_ACCESS,
+    DOCUMENT_BUNDLE_DOWNLOAD,
+    DOCUMENT_BULK_UPLOAD,
+
+    /** 게시판, 캘린더 — 페어 B (P2 예빈) */
+    BOARD_POST_CREATE,
+    BOARD_POST_UPDATE,
+    BOARD_POST_DELETE,
+    BOARD_COMMENT_DELETE,
+    BOARD_ATTACHMENT_UPLOAD,
+    CALENDAR_EVENT_DELETE
+    // === [FEAT account] END ===
 }
