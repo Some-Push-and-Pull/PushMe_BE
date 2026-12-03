@@ -88,7 +88,6 @@ public class BoardService {
 		List<BoardPostSummaryResponse> mapped = filtered.stream()
 				.map(post -> BoardPostSummaryResponse.from(
 						post,
-						currentUserId,
 						commentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(post.getId()).size(),
 						(int) attachmentRepository.countByPostId(post.getId())))
 				.toList();
