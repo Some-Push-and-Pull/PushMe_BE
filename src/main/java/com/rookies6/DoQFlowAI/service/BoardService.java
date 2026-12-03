@@ -17,6 +17,7 @@ import com.rookies6.DoQFlowAI.entity.BoardComment;
 import com.rookies6.DoQFlowAI.entity.BoardPost;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.BoardAttachmentRepository;
 import com.rookies6.DoQFlowAI.repository.BoardCommentRepository;
@@ -27,8 +28,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +39,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -49,19 +51,27 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(readOnly = true)
 public class BoardService {
 
-		private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
+	private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
 			"pdf", "docx", "txt", "md", "csv", "json", "xml", "yaml", "yml", "log"
 	);
 	private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
 	private static final int MAX_ATTACHMENTS_PER_POST = 10;
 	private static final int MAX_FILENAME_LENGTH = 255;
+	private static final int MAX_PAGE_SIZE = 50;
 	private static final int LEADER_RANK_LEVEL = 2;
+	private static final Map<String, Sort> SORT_WHITELIST = Map.of(
+			"createdAt,desc", Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")),
+			"createdAt,asc", Sort.by(Sort.Direction.ASC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id")),
+			"title,asc", Sort.by(Sort.Direction.ASC, "title").and(Sort.by(Sort.Direction.DESC, "id"))
+	);
 
 	private final BoardPostRepository postRepository;
 	private final BoardCommentRepository commentRepository;
 	private final BoardAttachmentRepository attachmentRepository;
 	private final AppUserRepository userRepository;
 	private final AuditService auditService;
+	private final BoardPostNativeSearch nativeSearch;
+	private final VulnToggle vulnToggle;
 
 	@Value("${app.board.upload-dir:uploads/board}")
 	private String uploadDir;
@@ -73,42 +83,30 @@ public class BoardService {
 			int page,
 			int size,
 			String principalName) {
-		BoardCategory category = parseCategory(categoryRaw);
-		Long currentUserId = resolveOptionalUserId(principalName);
-		Sort sort = resolveSort(sortRaw);
-		Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), sort);
+		Pageable pageable = resolvePageable(sortRaw, page, size);
+		String normalizedKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
 
-		String normalizedKeyword = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-		Page<BoardPost> postPage = postRepository.findAll(pageable);
+		Page<BoardPost> posts;
+		// === [VULN 1-2] guideline:1-2 | owner:P2 | START ===
+		if (vulnToggle.on("1-2")) {   // 🔴 INSECURE
+			posts = nativeSearch.searchUnsafe(categoryRaw, keyword, pageable);
+		} else {                       // 🟢 SECURE
+			posts = postRepository.search(parseCategory(categoryRaw), normalizedKeyword, pageable);
+		}
+		// === [VULN 1-2] END ===
 
-		List<BoardPost> filtered = postPage.getContent().stream()
-				.filter(post -> post.getCategory() == category)
-				.filter(post -> normalizedKeyword.isEmpty()
-						|| (post.getTitle() != null && post.getTitle().toLowerCase(Locale.ROOT).contains(normalizedKeyword))
-						|| (post.getContent() != null && post.getContent().toLowerCase(Locale.ROOT).contains(normalizedKeyword)))
-				.toList();
-
-		List<BoardPostSummaryResponse> mapped = filtered.stream()
-				.map(post -> BoardPostSummaryResponse.from(
-						post,
-						commentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(post.getId()).size(),
-						(int) attachmentRepository.countByPostId(post.getId())))
-				.toList();
-
-		return new PageImpl<>(
-				mapped,
-				pageable,
-				mapped.size()
-		);
+		boolean exposeAuthorEmail = exposeAuthorEmail();
+		return posts.map(post -> BoardPostSummaryResponse.from(
+				post,
+				(int) commentRepository.countByPostId(post.getId()),
+				(int) attachmentRepository.countByPostId(post.getId()),
+				exposeAuthorEmail));
 	}
 
 	public BoardPostDetailResponse getPost(Long postId, String principalName) {
 		BoardPost post = findPostOrThrow(postId);
 		Long currentUserId = resolveOptionalUserId(principalName);
-		List<BoardAttachmentResponse> attachments = attachmentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
-				.map(BoardAttachmentResponse::from)
-				.toList();
-		return BoardPostDetailResponse.from(post, currentUserId, attachments);
+		return BoardPostDetailResponse.from(post, currentUserId, attachmentsOf(postId), exposeAuthorEmail());
 	}
 
 	@Transactional
@@ -136,19 +134,17 @@ public class BoardService {
 				"category=" + category.getPathValue()
 		);
 
-		return BoardPostDetailResponse.from(saved, author.getId(), List.of());
+		return BoardPostDetailResponse.from(saved, author.getId(), List.of(), exposeAuthorEmail());
 	}
 
 	@Transactional
 	public BoardPostDetailResponse updatePost(Long postId, BoardPostUpdateRequest request, String principalName) {
 		AppUser actor = requireUser(principalName);
 		BoardPost post = findPostOrThrow(postId);
+		assertAuthorOrNotFound(post.getAuthor(), actor,
+				"게시글 수정 권한 없음: postId=" + postId + ", userId=" + actor.getId());
 
-		if (!isAuthor(post.getAuthor(), actor.getId())) {
-			throw new BusinessException(ErrorCode.NOT_FOUND, "게시글 수정 권한 없음: postId=" + postId + ", userId=" + actor.getId());
-		}
-
-				if (request.title() == null && request.body() == null) {
+		if (request.title() == null && request.body() == null) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "수정할 제목 또는 본문을 입력해 주세요.");
 		}
 		if (request.title() != null && request.title().isBlank()) {
@@ -159,9 +155,6 @@ public class BoardService {
 		}
 
 		post.update(request.title() == null ? null : request.title().trim(), request.body());
-		List<BoardAttachmentResponse> attachments = attachmentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
-				.map(BoardAttachmentResponse::from)
-				.toList();
 
 		auditService.log(
 				AuditEventType.BOARD_POST_UPDATE,
@@ -172,17 +165,15 @@ public class BoardService {
 				"postId=" + postId
 		);
 
-		return BoardPostDetailResponse.from(post, actor.getId(), attachments);
+		return BoardPostDetailResponse.from(post, actor.getId(), attachmentsOf(postId), exposeAuthorEmail());
 	}
 
 	@Transactional
 	public void deletePost(Long postId, String principalName) {
 		AppUser actor = requireUser(principalName);
 		BoardPost post = findPostOrThrow(postId);
-
-		if (!isAuthor(post.getAuthor(), actor.getId())) {
-			throw new BusinessException(ErrorCode.NOT_FOUND, "게시글 삭제 권한 없음: postId=" + postId + ", userId=" + actor.getId());
-		}
+		assertAuthorOrNotFound(post.getAuthor(), actor,
+				"게시글 삭제 권한 없음: postId=" + postId + ", userId=" + actor.getId());
 
 		postRepository.delete(post);
 
@@ -199,8 +190,9 @@ public class BoardService {
 	public List<BoardCommentResponse> getComments(Long postId, String principalName) {
 		findPostOrThrow(postId);
 		Long currentUserId = resolveOptionalUserId(principalName);
+		boolean exposeAuthorEmail = exposeAuthorEmail();
 		return commentRepository.findAllByPostIdOrderByCreatedAtAscIdAsc(postId).stream()
-				.map(comment -> BoardCommentResponse.from(comment, currentUserId))
+				.map(comment -> BoardCommentResponse.from(comment, currentUserId, exposeAuthorEmail))
 				.toList();
 	}
 
@@ -215,7 +207,7 @@ public class BoardService {
 				.body(request.body())
 				.build());
 
-		return BoardCommentResponse.from(saved, author.getId());
+		return BoardCommentResponse.from(saved, author.getId(), exposeAuthorEmail());
 	}
 
 	@Transactional
@@ -223,10 +215,8 @@ public class BoardService {
 		AppUser actor = requireUser(principalName);
 		BoardComment comment = commentRepository.findById(commentId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "댓글 없음: commentId=" + commentId));
-
-		if (!isAuthor(comment.getAuthor(), actor.getId())) {
-			throw new BusinessException(ErrorCode.NOT_FOUND, "댓글 삭제 권한 없음: commentId=" + commentId + ", userId=" + actor.getId());
-		}
+		assertAuthorOrNotFound(comment.getAuthor(), actor,
+				"댓글 삭제 권한 없음: commentId=" + commentId + ", userId=" + actor.getId());
 
 		commentRepository.delete(comment);
 
@@ -241,80 +231,93 @@ public class BoardService {
 	}
 
 	@Transactional
-	public BoardAttachmentResponse uploadAttachment(Long postId, MultipartFile file, String principalName) {
+	public List<BoardAttachmentResponse> uploadAttachments(Long postId, List<MultipartFile> files, String principalName) {
 		AppUser actor = requireUser(principalName);
 		BoardPost post = findPostOrThrow(postId);
 
 		if (post.getCategory() != BoardCategory.ARCHIVE) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "자료실 게시글만 첨부 가능: postId=" + postId);
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "자료실 게시글에만 파일을 첨부할 수 있습니다.");
 		}
-		if (!isAuthor(post.getAuthor(), actor.getId())) {
-			throw new BusinessException(ErrorCode.NOT_FOUND, "첨부 업로드 권한 없음: postId=" + postId + ", userId=" + actor.getId());
+		assertAuthorOrNotFound(post.getAuthor(), actor,
+				"첨부 업로드 권한 없음: postId=" + postId + ", userId=" + actor.getId());
+
+		if (files == null || files.isEmpty()) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "첨부할 파일을 선택해 주세요.");
 		}
-		if (file == null || file.isEmpty()) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "빈 파일 업로드 시도");
+		if (files.size() > MAX_ATTACHMENTS_PER_POST) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "한 번에 최대 10개까지 올릴 수 있습니다.");
+		}
+		if (attachmentRepository.countByPostId(postId) + files.size() > MAX_ATTACHMENTS_PER_POST) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "첨부는 게시글당 10개까지 올릴 수 있습니다.");
 		}
 
-		String originalFilename = sanitizeFilename(file.getOriginalFilename());
-		String extension = extractExtension(originalFilename);
-
-		if (file.getSize() > MAX_FILE_SIZE) {
-			throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "첨부파일 용량 초과: size=" + file.getSize());
+		List<String> filenames = new ArrayList<>();
+		for (MultipartFile file : files) {
+			if (file == null || file.isEmpty()) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR, "빈 파일은 올릴 수 없습니다.");
+			}
+			String originalFilename = sanitizeFilename(file.getOriginalFilename());
+			validateAttachment(file, originalFilename);
+			filenames.add(originalFilename);
 		}
-		if (!ALLOWED_EXTENSIONS.contains(extension)) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "허용되지 않는 확장자: ext=" + extension);
-		}
 
-		String storedFilename = UUID.randomUUID() + (extension.isEmpty() ? "" : "." + extension);
 		Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
-		Path targetPath = baseDir.resolve(storedFilename).normalize();
-
-		if (!targetPath.startsWith(baseDir)) {
-			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "잘못된 저장 경로");
-		}
-
+		List<Path> written = new ArrayList<>();
+		List<BoardAttachmentResponse> results = new ArrayList<>();
 		try {
 			Files.createDirectories(baseDir);
-			Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+			for (int i = 0; i < files.size(); i++) {
+				MultipartFile file = files.get(i);
+				String originalFilename = filenames.get(i);
+				String extension = extractExtension(originalFilename);
+				String storedFilename = UUID.randomUUID() + (extension.isEmpty() ? "" : "." + extension);
+				Path targetPath = baseDir.resolve(storedFilename).normalize();
+				if (!targetPath.startsWith(baseDir)) {
+					throw new BusinessException(ErrorCode.VALIDATION_ERROR, "잘못된 저장 경로");
+				}
+
+				Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+				written.add(targetPath);
+
+				String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+				BoardAttachment saved = attachmentRepository.save(BoardAttachment.builder()
+						.post(post)
+						.uploadedBy(actor)
+						.originalFilename(originalFilename)
+						.storedFilename(storedFilename)
+						.mimeType(contentType)
+						.fileSize(file.getSize())
+						.build());
+
+				auditService.log(
+						AuditEventType.BOARD_ATTACHMENT_UPLOAD,
+						AuditResult.SUCCESS,
+						actor.getId(),
+						"BOARD_ATTACHMENT",
+						saved.getId(),
+						"postId=" + postId
+				);
+				results.add(BoardAttachmentResponse.from(saved));
+			}
 		} catch (IOException e) {
+			deleteQuietly(written);
 			throw new BusinessException(ErrorCode.INTERNAL_ERROR, "첨부파일 저장 실패", e);
+		} catch (RuntimeException e) {
+			deleteQuietly(written);
+			throw e;
 		}
-
-		String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
-		BoardAttachment saved = attachmentRepository.save(BoardAttachment.builder()
-				.post(post)
-				.uploadedBy(actor)
-				.originalFilename(originalFilename)
-				.storedFilename(storedFilename)
-				.mimeType(contentType)
-				.fileSize(file.getSize())
-				.build());
-
-		auditService.log(
-				AuditEventType.BOARD_ATTACHMENT_UPLOAD,
-				AuditResult.SUCCESS,
-				actor.getId(),
-				"BOARD_ATTACHMENT",
-				saved.getId(),
-				"postId=" + postId
-		);
-
-		return BoardAttachmentResponse.from(saved);
+		return results;
 	}
 
-	public AttachmentDownloadPayload downloadAttachment(Long attachmentId, String principalName) {
+	public AttachmentDownloadPayload downloadAttachment(Long attachmentId, String path, String principalName) {
 		resolveOptionalUserId(principalName);
 		BoardAttachment attachment = attachmentRepository.findById(attachmentId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "첨부파일 없음: attachmentId=" + attachmentId));
 
 		Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
-		Path filePath = baseDir.resolve(attachment.getStoredFilename()).normalize();
+		Path filePath = resolveDownloadPath(baseDir, attachment, path);
 
-		if (!filePath.startsWith(baseDir)) {
-			throw new BusinessException(ErrorCode.NOT_FOUND, "경로 이탈 시도 차단: attachmentId=" + attachmentId);
-		}
-
-		if (!Files.exists(filePath) || !Files.isReadable(filePath)) {
+		if (!Files.isRegularFile(filePath) || !Files.isReadable(filePath)) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "실제 파일 없음: attachmentId=" + attachmentId);
 		}
 
@@ -330,9 +333,99 @@ public class BoardService {
 		}
 	}
 
+	private Pageable resolvePageable(String sortRaw, int page, int size) {
+		// === [VULN 1-3] guideline:1-3 | owner:P2 | START ===
+		if (vulnToggle.on("1-3")) {   // 🔴 INSECURE
+			String[] parts = (sortRaw == null ? "createdAt,desc" : sortRaw).split(",");
+			Sort.Direction direction = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim())
+					? Sort.Direction.ASC
+					: Sort.Direction.DESC;
+			return PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(direction, parts[0].trim()));
+		} else {                       // 🟢 SECURE
+			Sort sort = SORT_WHITELIST.get(sortRaw);
+			if (sort == null) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR, "허용되지 않는 정렬 값입니다: sort=" + sortRaw);
+			}
+			if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+						"페이지 범위가 올바르지 않습니다: page=" + page + ", size=" + size);
+			}
+			return PageRequest.of(page, size, sort);
+		}
+		// === [VULN 1-3] END ===
+	}
+
+	private void assertAuthorOrNotFound(AppUser author, AppUser actor, String logMessage) {
+		// === [VULN 4-3] guideline:4-3 | owner:P2 | START ===
+		if (vulnToggle.on("4-3")) {   // 🔴 INSECURE
+			return;
+		} else {                       // 🟢 SECURE
+			if (!isAuthor(author, actor.getId())) {
+				throw new BusinessException(ErrorCode.NOT_FOUND, logMessage);
+			}
+		}
+		// === [VULN 4-3] END ===
+	}
+
+	private void validateAttachment(MultipartFile file, String filename) {
+		// === [VULN 2-1] guideline:2-1 | owner:P2 | START ===
+		if (vulnToggle.on("2-1")) {   // 🔴 INSECURE
+			return;
+		} else {                       // 🟢 SECURE
+			if (file.getSize() > MAX_FILE_SIZE) {
+				throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "파일 크기가 20MB를 초과합니다.");
+			}
+			if (!ALLOWED_EXTENSIONS.contains(extractExtension(filename))) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+						"허용되지 않는 확장자입니다. pdf, docx, txt, md, csv, json, xml, yaml, yml, log만 올릴 수 있습니다.");
+			}
+		}
+		// === [VULN 2-1] END ===
+	}
+
+	private Path resolveDownloadPath(Path baseDir, BoardAttachment attachment, String path) {
+		// === [VULN 2-2] guideline:2-2 | owner:P2 | START ===
+		if (vulnToggle.on("2-2")) {   // 🔴 INSECURE
+			String target = (path != null && !path.isBlank()) ? path : attachment.getStoredFilename();
+			return baseDir.resolve(target);
+		} else {                       // 🟢 SECURE
+			Path filePath = baseDir.resolve(attachment.getStoredFilename()).normalize();
+			if (!filePath.startsWith(baseDir)) {
+				throw new BusinessException(ErrorCode.NOT_FOUND, "경로 이탈 시도 차단: attachmentId=" + attachment.getId());
+			}
+			return filePath;
+		}
+		// === [VULN 2-2] END ===
+	}
+
+	private boolean exposeAuthorEmail() {
+		// === [VULN 5-2] guideline:5-2 | owner:P2 | START ===
+		if (vulnToggle.on("5-2")) {   // 🔴 INSECURE
+			return true;
+		} else {                       // 🟢 SECURE
+			return false;
+		}
+		// === [VULN 5-2] END ===
+	}
+
+	private List<BoardAttachmentResponse> attachmentsOf(Long postId) {
+		return attachmentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
+				.map(BoardAttachmentResponse::from)
+				.toList();
+	}
+
+	private void deleteQuietly(List<Path> paths) {
+		for (Path path : paths) {
+			try {
+				Files.deleteIfExists(path);
+			} catch (IOException ignored) {
+			}
+		}
+	}
+
 	private BoardCategory parseCategory(String raw) {
 		return BoardCategory.fromPath(raw)
-				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "잘못된 게시판 카테고리: category=" + raw));
+				.orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_ERROR, "잘못된 게시판 카테고리입니다: category=" + raw));
 	}
 
 	private BoardPost findPostOrThrow(Long postId) {
@@ -361,14 +454,7 @@ public class BoardService {
 		return author != null && userId != null && userId.equals(author.getId());
 	}
 
-	private Sort resolveSort(String sortRaw) {
-		if ("oldest".equalsIgnoreCase(sortRaw)) {
-			return Sort.by(Sort.Direction.ASC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id"));
-		}
-		return Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id"));
-	}
-
-		private String sanitizeFilename(String rawName) {
+	private String sanitizeFilename(String rawName) {
 		if (rawName == null || rawName.isBlank()) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "파일명이 올바르지 않습니다.");
 		}
