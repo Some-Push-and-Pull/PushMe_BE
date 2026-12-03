@@ -3,7 +3,7 @@ package com.rookies6.DoQFlowAI.dto.response;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.service.AuditService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 사용자 관리 목록 항목 < API 39~42, 38 > — 현준(P4)과 합의한 응답
@@ -16,10 +16,10 @@ public record AdminUserResponse(
 		String maskedEmail,
 		int rankLevel,
 		String status,
-		LocalDateTime createdAt
+		Instant createdAt
 ) {
 	public static AdminUserResponse of(AppUser u) {
 		return new AdminUserResponse(u.getPublicId(), u.getName(), AuditService.maskEmail(u.getEmail()),
-				u.getRankLevel(), u.getStatus().name(), u.getCreatedAt());
+				u.getRankLevel(), u.getStatus().name(), ApiTime.toInstant(u.getCreatedAt()));
 	}
 }

@@ -1,7 +1,7 @@
 // 소유: P1 본영
 package com.rookies6.DoQFlowAI.dto.response;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 관리자 직접 비밀번호 초기화 결과 < API 42 > — 39 항목 + tempPassword
@@ -13,7 +13,7 @@ public record AdminUserPasswordResetResponse(
 		String maskedEmail,
 		int rankLevel,
 		String status,
-		LocalDateTime createdAt,
+		Instant createdAt,
 		String tempPassword
 ) {
 	public static AdminUserPasswordResetResponse of(AdminUserResponse item, String tempPassword) {
