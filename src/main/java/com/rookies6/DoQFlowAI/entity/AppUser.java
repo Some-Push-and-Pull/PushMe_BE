@@ -57,6 +57,15 @@ public class AppUser extends BaseTimeEntity {
 	private UserRole role;
 	// === [FEAT account] END ===
 
+	// === [FEAT password] owner:P1 | START ===
+	/**
+	 * 임시 비밀번호로 로그인한 계정 (V6__password_reset_request.sql).
+	 * 화면이 비밀번호 변경 화면으로 보내는 안내용 표시다. 서버는 이 값으로 요청을 막지 않는다.
+	 */
+	@Column(nullable = false)
+	private boolean mustChangePassword;
+	// === [FEAT password] END ===
+
 	/**
 	 * role은 넣지 않으면 USER다. 회원가입은 role을 넘기지 않으므로 항상 USER로 만들어진다.
 	 * ADMIN은 lab의 LabAdminInitializer만 넘긴다.
@@ -102,12 +111,19 @@ public class AppUser extends BaseTimeEntity {
 	}
 	// === [FEAT account] END ===
 
-    // === [FEAT password] owner:P1 | START ===
-    /** 비밀번호 교체. 해시만 받는다(평문은 엔티티까지 오지 않는다) */
-    public void changePassword(String newPasswordHash) {
-        this.passwordHash = newPasswordHash;
-    }
-    // === [FEAT password] END ===
+	// === [FEAT password] owner:P1 | START ===
+	/** 비밀번호 교체. 해시만 받는다(평문은 엔티티까지 오지 않는다) */
+	public void changePassword(String newPasswordHash) {
+		this.passwordHash = newPasswordHash;
+		this.mustChangePassword = false;
+	}
+
+	/** 관리자가 발급한 임시 비밀번호로 교체. 다음 로그인 때 화면이 변경을 요구한다 */
+	public void assignTemporaryPassword(String temporaryPasswordHash) {
+		this.passwordHash = temporaryPasswordHash;
+		this.mustChangePassword = true;
+	}
+	// === [FEAT password] END ===
 
 		/** 잠금 중인가 < API 4.2 > */
 	public boolean isLocked() {
