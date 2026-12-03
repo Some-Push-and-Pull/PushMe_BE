@@ -4,7 +4,7 @@ package com.rookies6.DoQFlowAI.dto.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.BoardComment;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record BoardCommentResponse(
 		Long commentId,
@@ -12,7 +12,7 @@ public record BoardCommentResponse(
 		String authorName,
 		int authorRankLevel,
 		boolean mine,
-		LocalDateTime createdAt,
+		Instant createdAt,
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		String authorEmail
 ) {
@@ -27,7 +27,7 @@ public record BoardCommentResponse(
 				author != null ? author.getName() : null,
 				author != null ? author.getRankLevel() : 0,
 				isMine,
-				comment.getCreatedAt(),
+				ApiTime.toInstant(comment.getCreatedAt()),
 				exposeAuthorEmail && author != null ? author.getEmail() : null
 		);
 	}

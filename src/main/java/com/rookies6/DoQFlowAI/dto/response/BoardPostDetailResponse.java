@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.BoardCategory;
 import com.rookies6.DoQFlowAI.entity.BoardPost;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 public record BoardPostDetailResponse(
@@ -16,8 +16,8 @@ public record BoardPostDetailResponse(
 		String authorName,
 		int authorRankLevel,
 		boolean mine,
-		LocalDateTime createdAt,
-		LocalDateTime updatedAt,
+		Instant createdAt,
+		Instant updatedAt,
 		List<BoardAttachmentResponse> attachments,
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		String authorEmail
@@ -40,8 +40,8 @@ public record BoardPostDetailResponse(
 				author != null ? author.getName() : null,
 				author != null ? author.getRankLevel() : 0,
 				isMine,
-				post.getCreatedAt(),
-				post.getUpdatedAt(),
+				ApiTime.toInstant(post.getCreatedAt()),
+				ApiTime.toInstant(post.getUpdatedAt()),
 				attachments,
 				exposeAuthorEmail && author != null ? author.getEmail() : null
 		);

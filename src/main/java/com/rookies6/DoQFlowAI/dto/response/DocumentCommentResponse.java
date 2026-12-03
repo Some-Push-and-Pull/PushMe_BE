@@ -3,7 +3,7 @@ package com.rookies6.DoQFlowAI.dto.response;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.DocumentComment;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 public record DocumentCommentResponse(
@@ -13,7 +13,7 @@ public record DocumentCommentResponse(
 		int authorRankLevel,
 		boolean mine,
 		List<MentionedUser> mentions,
-		LocalDateTime createdAt
+		Instant createdAt
 ) {
 	public static DocumentCommentResponse from(DocumentComment comment, Long currentUserId, List<MentionedUser> mentions) {
 		AppUser author = comment.getAuthor();
@@ -25,7 +25,7 @@ public record DocumentCommentResponse(
 				author != null ? author.getRankLevel() : 0,
 				isMine,
 				mentions,
-				comment.getCreatedAt()
+				ApiTime.toInstant(comment.getCreatedAt())
 		);
 	}
 
