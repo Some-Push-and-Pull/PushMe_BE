@@ -102,6 +102,13 @@ public class AppUser extends BaseTimeEntity {
 	}
 	// === [FEAT account] END ===
 
+    // === [FEAT password] owner:P1 | START ===
+    /** 비밀번호 교체. 해시만 받는다(평문은 엔티티까지 오지 않는다) */
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
+    // === [FEAT password] END ===
+
 		/** 잠금 중인가 < API 4.2 > */
 	public boolean isLocked() {
 		return lockedUntil != null && lockedUntil.isAfter(LocalDateTime.now());
