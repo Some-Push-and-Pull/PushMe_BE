@@ -110,6 +110,14 @@ public class AppUser extends BaseTimeEntity {
 		this.rankLevel = rankLevel;
 	}
 
+	/**
+	 * [VULN 4-5] 실습 전용 — 프로필 수정 취약 분기에서만 부른다. 안전 코드에서는 역할을 바꾸는 경로가 없다.
+	 * 관리자 계정은 LabAdminInitializer(lab) 또는 DB 직접 입력으로만 만든다.
+	 */
+	public void changeRoleForLab(UserRole role) {
+		this.role = role;
+	}
+
 	/** 관리자 정지 해제. 탈퇴 계정은 되살리지 않는다 */
 	public void reactivate() {
 		if (this.status == UserStatus.SUSPENDED) {
