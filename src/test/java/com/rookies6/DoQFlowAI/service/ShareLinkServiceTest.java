@@ -27,7 +27,9 @@ import com.rookies6.DoQFlowAI.repository.DocumentRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentShareLinkRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentVersionRepository;
 import com.rookies6.DoQFlowAI.security.AccessPolicy;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -112,7 +114,7 @@ class ShareLinkServiceTest {
 		assertThat(result.shareLinkId()).isEqualTo(7L);
 		assertThat(result.token()).hasSizeGreaterThanOrEqualTo(43);
 		assertThat(saved.getValue().getTokenHash()).hasSize(64).isNotEqualTo(result.token());
-		assertThat(result.expiresAt()).isAfter(LocalDateTime.now().plusDays(6));
+		assertThat(result.expiresAt()).isAfter(Instant.now().plus(6, ChronoUnit.DAYS));
 	}
 
 	@Test

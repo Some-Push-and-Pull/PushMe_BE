@@ -19,7 +19,7 @@ import com.rookies6.DoQFlowAI.dto.response.BoardPostDetailResponse;
 import com.rookies6.DoQFlowAI.dto.response.BoardPostSummaryResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
 import com.rookies6.DoQFlowAI.service.BoardService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,7 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 @ExtendWith(MockitoExtension.class)
 class BoardControllerTest {
 
-	private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 3, 12, 0);
+	private static final Instant NOW = Instant.parse("2026-12-03T03:00:00Z");
 
 	@Mock
 	private BoardService boardService;
