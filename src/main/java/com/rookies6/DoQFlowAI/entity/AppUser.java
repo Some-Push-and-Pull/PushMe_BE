@@ -98,9 +98,11 @@ public class AppUser extends BaseTimeEntity {
 		this.status = UserStatus.WITHDRAWN;
 	}
 
-	/** 관리자 정지 */
+	/** 관리자 정지. 정상(ACTIVE) 계정만 정지된다. 탈퇴 계정을 실수로 정지로 바꾸지 않는다 */
 	public void suspend() {
-		this.status = UserStatus.SUSPENDED;
+		if (this.status == UserStatus.ACTIVE) {
+			this.status = UserStatus.SUSPENDED;
+		}
 	}
 
 	/** 관리자 정지 해제. 탈퇴 계정은 되살리지 않는다 */
