@@ -1,40 +1,41 @@
 // 소유: P2
 package com.rookies6.DoQFlowAI.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.BoardCategory;
 import com.rookies6.DoQFlowAI.entity.BoardPost;
 import java.time.LocalDateTime;
 
 public record BoardPostSummaryResponse(
-		Long id,
+		Long postId,
 		String category,
 		String title,
-		BoardAuthorResponse author,
-		boolean mine,
+		String authorName,
+		int authorRankLevel,
 		int commentCount,
 		int attachmentCount,
 		LocalDateTime createdAt,
-		LocalDateTime updatedAt
+		@JsonInclude(JsonInclude.Include.NON_NULL)
+		String authorEmail
 ) {
 	public static BoardPostSummaryResponse from(
 			BoardPost post,
-			Long currentUserId,
 			int commentCount,
-			int attachmentCount) {
+			int attachmentCount,
+			boolean exposeAuthorEmail) {
 		BoardCategory cat = post.getCategory();
-		boolean isMine = currentUserId != null
-				&& post.getAuthor() != null
-				&& currentUserId.equals(post.getAuthor().getId());
+		AppUser author = post.getAuthor();
 		return new BoardPostSummaryResponse(
 				post.getId(),
 				cat != null ? cat.getPathValue() : null,
 				post.getTitle(),
-				BoardAuthorResponse.from(post.getAuthor()),
-				isMine,
+				author != null ? author.getName() : null,
+				author != null ? author.getRankLevel() : 0,
 				commentCount,
 				attachmentCount,
 				post.getCreatedAt(),
-				post.getUpdatedAt()
+				exposeAuthorEmail && author != null ? author.getEmail() : null
 		);
 	}
 }
