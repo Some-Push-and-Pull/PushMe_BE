@@ -174,7 +174,12 @@ public class SecurityConfig {
 			config.setAllowCredentials(false);
 		}
 		// === [VULN 1-5] END ===
-		config.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
+
+        // === [FEAT account] owner:P1 | START ===
+        // PUT 추가: 비밀번호 변경 PUT /account/password (#49). 없으면 브라우저 요청이 CORS 403 (#93)
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        // === [FEAT account] END ===
+
 		config.setExposedHeaders(List.of("X-Trace-Id"));
 		config.setMaxAge(3600L);
 
