@@ -68,4 +68,20 @@ public class Poll extends BaseTimeEntity {
 	public void closeNow() {
 		this.closedEarly = true;
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/**
+	 * 제목, 마감 시각 수정. null이면 그대로 둔다. 값 검사는 서비스가 한다.
+	 * 마감 시각을 바꾸면 일찍 마감 표시를 지운다 (마감 여부를 새 마감 시각으로만 판정).
+	 */
+	public void update(String title, LocalDateTime closesAt) {
+		if (title != null) {
+			this.title = title;
+		}
+		if (closesAt != null) {
+			this.closesAt = closesAt;
+			this.closedEarly = false;
+		}
+	}
+	// === [FEAT crud] END ===
 }

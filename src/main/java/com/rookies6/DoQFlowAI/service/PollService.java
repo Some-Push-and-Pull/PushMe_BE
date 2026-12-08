@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.dto.request.PollCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.PollUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.PollVoteRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiTime;
 import com.rookies6.DoQFlowAI.dto.response.PollDetailResponse;
@@ -148,6 +149,55 @@ public class PollService {
 		audit.log(AuditEventType.POLL_CLOSE, AuditResult.SUCCESS, me.getId(), "POLL", pollId, "closed early");
 		return detail(me, poll);
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/**
+	 * 투표 수정 — 작성자만(403), 마감 전에만(409), 제목 1~100자, 마감 시각은 서버 시각보다 뒤(400).
+	 * 바꿀 값이 없으면 400. 마감 시각을 바꾸면 일찍 마감 표시도 지운다(Poll.update).
+	 */
+	@Transactional
+	public PollDetailResponse update(AppUser me, Long pollId, PollUpdateRequest req) {
+		Poll poll = pollOrThrow(pollId);
+		if (!poll.isAuthoredBy(me.getId())) {
+			throw new BusinessException(ErrorCode.FORBIDDEN, "not poll author");
+		}
+		String title = req.title() == null ? null : req.title().trim();
+		LocalDateTime closesAt = req.closesAt() == null ? null : LocalDateTime.ofInstant(req.closesAt(), ZoneId.systemDefault());
+		if (title == null && closesAt == null) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "nothing to update: " + pollId);
+		}
+		LocalDateTime now = LocalDateTime.now();
+		// === [VULN 8-1] guideline:8-1 | owner:P3 | START ===
+		if (!vulnToggle.on("8-1") && poll.isClosed(now)) {   // 🟢 SECURE: 마감된 투표는 수정 불가 (서버 시각 기준)
+			throw new BusinessException(ErrorCode.POLL_CLOSED, "poll closed: " + pollId);
+		}
+		// 🔴 INSECURE(토글 on): 마감 확인을 건너뛰어 이미 마감된 투표의 마감 시각을 바꿔 다시 연다
+		// === [VULN 8-1] END ===
+		if ((title != null && (title.isEmpty() || title.length() > Poll.TITLE_MAX))
+				|| (closesAt != null && !closesAt.isAfter(now))) {
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid poll update request");
+		}
+		poll.update(title, closesAt);
+		audit.log(AuditEventType.POLL_UPDATE, AuditResult.SUCCESS, me.getId(), "POLL", pollId,
+				"title " + (title != null) + ", closesAt " + (closesAt != null));
+		return detail(me, poll);
+	}
+
+	/** 투표 삭제 — 작성자만(403). 선택지와 투표 기록은 DB CASCADE로 함께 지워진다 */
+	@Transactional
+	public void delete(AppUser me, Long pollId) {
+		Poll poll = pollOrThrow(pollId);
+		// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
+		if (!vulnToggle.on("4-3") && !poll.isAuthoredBy(me.getId())) {   // 🟢 SECURE: 작성자만
+			throw new BusinessException(ErrorCode.FORBIDDEN, "not poll author");
+		}
+		// 🔴 INSECURE(토글 on): 작성자 확인을 건너뛰어 남의 투표도 삭제
+		// === [VULN 4-3] END ===
+		Long authorId = poll.getAuthor().getId();
+		polls.delete(poll);
+		audit.log(AuditEventType.POLL_DELETE, AuditResult.SUCCESS, me.getId(), "POLL", pollId, "authorId=" + authorId);
+	}
+	// === [FEAT crud] END ===
 
 	private PollDetailResponse detail(AppUser me, Poll poll) {
 		LocalDateTime now = LocalDateTime.now();
