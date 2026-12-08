@@ -3,7 +3,7 @@ package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
 import com.rookies6.DoQFlowAI.dto.response.BoardPostDetailResponse;
-import com.rookies6.DoQFlowAI.dto.response.OpsContentItemResponse;
+import com.rookies6.DoQFlowAI.dto.response.OpsContentResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
@@ -22,7 +22,14 @@ import com.rookies6.DoQFlowAI.repository.CalendarEventRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentCommentRepository;
 import com.rookies6.DoQFlowAI.repository.OpsContentRepository;
 import com.rookies6.DoQFlowAI.repository.PollRepository;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -55,22 +62,47 @@ public class OpsContentService {
 	private final AuditService audit;
 	private final VulnToggle vulnToggle;
 
-	/** 목록 — 종류별 최신순. keyword가 비어 있으면 전체 */
+	/** 목록 — 종류별 최신순, 항목 필드는 type별로 다르다(OpsContentResponse). keyword가 비어 있으면 전체 */
 	@Transactional(readOnly = true)
-	public PageResponse<OpsContentItemResponse> list(AppUser me, String typeRaw, String keyword, int page, int size) {
+	public PageResponse<?> list(AppUser me, String typeRaw, String keyword, int page, int size) {
 		requireAdmin(me);
 		OpsContentType type = OpsContentType.from(typeRaw);
 		String q = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
 		Pageable pageable = PageRequest.of(page, size);
-		return switch (type) {
-			case POSTS -> PageResponse.of(opsContents.searchPosts(q, pageable), OpsContentItemResponse::fromPost);
+		PageResponse<?> result = switch (type) {
+			case POSTS -> {
+				Page<BoardPost> found = opsContents.searchPosts(q, pageable);
+				Map<Long, Long> comments = counts(found.getContent().stream().map(BoardPost::getId).toList(),
+						opsContents::countCommentsByPost);
+				yield PageResponse.of(found, p -> OpsContentResponse.Post.of(p, comments.getOrDefault(p.getId(), 0L)));
+			}
 			case BOARD_COMMENTS -> PageResponse.of(opsContents.searchBoardComments(q, pageable),
-					OpsContentItemResponse::fromBoardComment);
+					OpsContentResponse.BoardCommentItem::of);
 			case DOCUMENT_COMMENTS -> PageResponse.of(opsContents.searchDocumentComments(q, pageable),
-					OpsContentItemResponse::fromDocumentComment);
-			case POLLS -> PageResponse.of(opsContents.searchPolls(q, pageable), OpsContentItemResponse::fromPoll);
-			case EVENTS -> PageResponse.of(opsContents.searchEvents(q, pageable), OpsContentItemResponse::fromEvent);
+					OpsContentResponse.DocumentCommentItem::of);
+			case POLLS -> {
+				Page<Poll> found = opsContents.searchPolls(q, pageable);
+				Map<Long, Long> voters = counts(found.getContent().stream().map(Poll::getId).toList(),
+						opsContents::countVotersByPoll);
+				LocalDateTime now = LocalDateTime.now();
+				yield PageResponse.of(found,
+						p -> OpsContentResponse.PollItem.of(p, voters.getOrDefault(p.getId(), 0L), now));
+			}
+			case EVENTS -> PageResponse.of(opsContents.searchEvents(q, pageable), OpsContentResponse.EventItem::of);
 		};
+		return result;
+	}
+
+	/** [id, 개수] 행을 id → 개수로. id가 없으면 쿼리하지 않는다(빈 IN 방지) */
+	private static Map<Long, Long> counts(List<Long> ids, Function<Collection<Long>, List<Object[]>> query) {
+		Map<Long, Long> result = new HashMap<>();
+		if (ids.isEmpty()) {
+			return result;
+		}
+		for (Object[] row : query.apply(ids)) {
+			result.put((Long) row[0], ((Number) row[1]).longValue());
+		}
+		return result;
 	}
 
 	/** 삭제 — 없으면 404. 원래 작성자와 상관없이 지운다 */

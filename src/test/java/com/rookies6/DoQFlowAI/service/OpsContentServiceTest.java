@@ -14,7 +14,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
-import com.rookies6.DoQFlowAI.dto.response.OpsContentItemResponse;
+import com.rookies6.DoQFlowAI.dto.response.OpsContentResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
@@ -114,30 +114,55 @@ class OpsContentServiceTest {
 	// ---------------------------------------------------------------- 목록
 
 	@Test
-	void list_posts_mapsItemAndPassesNullForBlankKeyword() {
+	void list_posts_hasTypeFieldsAndCommentCount() {
 		when(opsContents.searchPosts(isNull(), any())).thenReturn(new PageImpl<>(List.of(post(5L, staff))));
+		when(opsContents.countCommentsByPost(any())).thenReturn(List.<Object[]>of(new Object[] {5L, 3L}));
 
-		PageResponse<OpsContentItemResponse> res = service.list(admin, "posts", "   ", 0, 20);
+		PageResponse<?> res = service.list(admin, "posts", "   ", 0, 20);
 
-		assertThat(res.content()).hasSize(1);
-		OpsContentItemResponse item = res.content().get(0);
-		assertThat(item.type()).isEqualTo("posts");
+		OpsContentResponse.Post item = (OpsContentResponse.Post) res.content().get(0);
 		assertThat(item.id()).isEqualTo(5L);
 		assertThat(item.category()).isEqualTo("NOTICE");
 		assertThat(item.title()).isEqualTo("공지 제목");
 		assertThat(item.authorName()).isEqualTo("sta");
+		assertThat(item.commentCount()).isEqualTo(3L);
 	}
 
 	@Test
-	void list_boardComments_trimsKeywordAndCarriesPostId() {
+	void list_boardComments_trimsKeyword_fullBodyAndPostCategory() {
 		BoardComment c = BoardComment.builder().post(post(5L, staff)).author(staff).body("x".repeat(150)).build();
 		ReflectionTestUtils.setField(c, "id", 7L);
 		when(opsContents.searchBoardComments(eq("욕설"), any())).thenReturn(new PageImpl<>(List.of(c)));
 
-		OpsContentItemResponse item = service.list(admin, "board-comments", "  욕설 ", 0, 20).content().get(0);
+		OpsContentResponse.BoardCommentItem item =
+				(OpsContentResponse.BoardCommentItem) service.list(admin, "board-comments", "  욕설 ", 0, 20).content().get(0);
 
-		assertThat(item.parentId()).isEqualTo(5L);
-		assertThat(item.summary()).hasSize(100);
+		assertThat(item.postId()).isEqualTo(5L);
+		assertThat(item.category()).isEqualTo("NOTICE");
+		assertThat(item.body()).hasSize(150);
+	}
+
+	@Test
+	void list_polls_hasClosedAndVoterCount() {
+		Poll poll = Poll.of(leader, "점심", java.time.LocalDateTime.now().minusDays(1));
+		ReflectionTestUtils.setField(poll, "id", 3L);
+		when(opsContents.searchPolls(any(), any())).thenReturn(new PageImpl<>(List.of(poll)));
+		when(opsContents.countVotersByPoll(any())).thenReturn(List.<Object[]>of(new Object[] {3L, 4L}));
+
+		OpsContentResponse.PollItem item = (OpsContentResponse.PollItem) service.list(admin, "polls", null, 0, 20)
+				.content().get(0);
+
+		assertThat(item.closed()).isTrue();
+		assertThat(item.voterCount()).isEqualTo(4L);
+		assertThat(item.authorName()).isEqualTo("lea");
+	}
+
+	@Test
+	void list_emptyPage_skipsCountQuery() {
+		when(opsContents.searchPosts(any(), any())).thenReturn(new PageImpl<>(List.of()));
+
+		assertThat(service.list(admin, "posts", null, 0, 20).content()).isEmpty();
+		verify(opsContents, never()).countCommentsByPost(any());
 	}
 
 	@Test
