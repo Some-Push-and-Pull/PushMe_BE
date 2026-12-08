@@ -145,6 +145,26 @@ class BoardServiceTest {
 		assertThat(item.authorEmail()).isNull();
 	}
 
+	// === [FEAT crud] owner:P3 | START ===
+	@Test
+	void getPosts_includesUpdatedAt_differsOnlyWhenEdited() {
+		java.time.LocalDateTime created = java.time.LocalDateTime.of(2026, 12, 7, 14, 32);
+		BoardPost edited = post(5L, BoardCategory.QNA, staff);
+		BoardPost untouched = post(6L, BoardCategory.QNA, staff);
+		ReflectionTestUtils.setField(edited, "createdAt", created);
+		ReflectionTestUtils.setField(edited, "updatedAt", created.plusDays(1));
+		ReflectionTestUtils.setField(untouched, "createdAt", created);
+		ReflectionTestUtils.setField(untouched, "updatedAt", created);
+		when(posts.search(eq(BoardCategory.QNA), isNull(), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(edited, untouched), PageRequest.of(0, 10), 2));
+
+		List<BoardPostSummaryResponse> items = service.getPosts("qna", null, "createdAt,desc", 0, 10, "staff").getContent();
+
+		assertThat(items.get(0).updatedAt()).isAfter(items.get(0).createdAt());
+		assertThat(items.get(1).updatedAt()).isEqualTo(items.get(1).createdAt());
+	}
+	// === [FEAT crud] END ===
+
 	@Test
 	void getPosts_blankKeyword_passesNull() {
 		when(posts.search(eq(BoardCategory.NOTICE), isNull(), any(Pageable.class)))

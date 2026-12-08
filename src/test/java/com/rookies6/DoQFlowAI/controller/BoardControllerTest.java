@@ -46,7 +46,7 @@ class BoardControllerTest {
 	@Test
 	void getPosts_returnsPagedResponse() {
 		BoardPostSummaryResponse summary = new BoardPostSummaryResponse(
-				1L, "notice", "공지 제목", "홍길동", 2, 2, 0, NOW, null);
+				1L, "notice", "공지 제목", "홍길동", 2, 2, 0, NOW, NOW, null);
 		var page = new PageImpl<>(List.of(summary), PageRequest.of(0, 10), 1);
 		when(boardService.getPosts("notice", null, "createdAt,desc", 0, 10, null)).thenReturn(page);
 
