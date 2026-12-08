@@ -96,7 +96,7 @@ class BoardControllerTest {
 	@Test
 	void commentEndpoints_workAsExpected() {
 		var auth = new UsernamePasswordAuthenticationToken("user-uuid", null, List.of());
-		var comment = new BoardCommentResponse(5L, "댓글입니다", "이승혁", 1, true, NOW, null);
+		var comment = new BoardCommentResponse(5L, "댓글입니다", "이승혁", 1, true, NOW, null, null);
 		when(boardService.getComments(1L, "user-uuid")).thenReturn(List.of(comment));
 		when(boardService.createComment(1L, new BoardCommentCreateRequest("댓글입니다"), "user-uuid"))
 				.thenReturn(comment);

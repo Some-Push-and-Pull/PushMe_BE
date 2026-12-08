@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.dto.request.BoardCommentCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.BoardCommentUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.BoardAttachmentResponse;
@@ -209,6 +210,34 @@ public class BoardService {
 
 		return BoardCommentResponse.from(saved, author.getId(), exposeAuthorEmail());
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/**
+	 * 게시판 댓글 수정. 권한 판정은 삭제와 같은 assertAuthorOrNotFound를 쓴다
+	 * (🟢 OFF: 작성자만, 아니면 404 / 🔴 [VULN 4-3] ON: 남의 댓글도 수정).
+	 */
+	@Transactional
+	public BoardCommentResponse updateComment(Long commentId, BoardCommentUpdateRequest request, String principalName) {
+		AppUser actor = requireUser(principalName);
+		BoardComment comment = commentRepository.findById(commentId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "댓글 없음: commentId=" + commentId));
+		assertAuthorOrNotFound(comment.getAuthor(), actor,
+				"댓글 수정 권한 없음: commentId=" + commentId + ", userId=" + actor.getId());
+
+		comment.update(request.body());
+
+		auditService.log(
+				AuditEventType.BOARD_COMMENT_UPDATE,
+				AuditResult.SUCCESS,
+				actor.getId(),
+				"BOARD_COMMENT",
+				commentId,
+				"commentId=" + commentId
+		);
+
+		return BoardCommentResponse.from(comment, actor.getId(), exposeAuthorEmail());
+	}
+	// === [FEAT crud] END ===
 
 	@Transactional
 	public void deleteComment(Long commentId, String principalName) {

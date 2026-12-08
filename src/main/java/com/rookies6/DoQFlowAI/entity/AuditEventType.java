@@ -83,6 +83,7 @@ public enum AuditEventType {
     BOARD_POST_UPDATE,
     BOARD_POST_DELETE,
     BOARD_COMMENT_DELETE,
+    BOARD_COMMENT_UPDATE,   // [FEAT crud] owner:P3
     BOARD_ATTACHMENT_UPLOAD,
     CALENDAR_EVENT_DELETE
     // === [FEAT account] END ===
