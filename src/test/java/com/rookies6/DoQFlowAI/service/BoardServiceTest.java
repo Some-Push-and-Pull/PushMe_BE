@@ -11,9 +11,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.rookies6.DoQFlowAI.dto.request.BoardCommentUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.BoardAttachmentResponse;
+import com.rookies6.DoQFlowAI.dto.response.BoardCommentResponse;
 import com.rookies6.DoQFlowAI.dto.response.BoardPostDetailResponse;
 import com.rookies6.DoQFlowAI.dto.response.BoardPostSummaryResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
@@ -55,6 +57,7 @@ class BoardServiceTest {
 	private BoardCommentRepository comments;
 	private BoardAttachmentRepository attachments;
 	private AppUserRepository users;
+	private VulnToggle vulnToggle;
 	private BoardService service;
 	private AppUser staff;
 	private AppUser leader;
@@ -69,8 +72,9 @@ class BoardServiceTest {
 		comments = mock(BoardCommentRepository.class);
 		attachments = mock(BoardAttachmentRepository.class);
 		users = mock(AppUserRepository.class);
+		vulnToggle = mock(VulnToggle.class);
 		service = new BoardService(posts, comments, attachments, users, mock(AuditService.class),
-				mock(BoardPostNativeSearch.class), mock(VulnToggle.class));
+				mock(BoardPostNativeSearch.class), vulnToggle);
 		ReflectionTestUtils.setField(service, "uploadDir", uploadDir.toString());
 
 		staff = user(1L, "staff", 1);
@@ -231,6 +235,54 @@ class BoardServiceTest {
 		assertError(() -> service.deleteComment(7L, "other"), ErrorCode.NOT_FOUND);
 		verify(comments, never()).delete(any());
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	private BoardComment comment(long id, AppUser author) {
+		BoardPost p = post(5L, BoardCategory.QNA, author);
+		BoardComment c = BoardComment.builder().post(p).author(author).body("원래 댓글").build();
+		ReflectionTestUtils.setField(c, "id", id);
+		when(comments.findById(id)).thenReturn(Optional.of(c));
+		return c;
+	}
+
+	@Test
+	void updateComment_byAuthor_changesBodyAndSetsUpdatedAt() {
+		BoardComment c = comment(7L, staff);
+		assertThat(c.getUpdatedAt()).isNull();
+
+		BoardCommentResponse res = service.updateComment(7L, new BoardCommentUpdateRequest("고친 댓글"), "staff");
+
+		assertThat(c.getBody()).isEqualTo("고친 댓글");
+		assertThat(c.getUpdatedAt()).isNotNull();
+		assertThat(res.updatedAt()).isNotNull();
+	}
+
+	@Test
+	void updateComment_byOtherUser_404_andBodyUnchanged() {
+		BoardComment c = comment(7L, staff);
+
+		assertError(() -> service.updateComment(7L, new BoardCommentUpdateRequest("남이 고침"), "other"),
+				ErrorCode.NOT_FOUND);
+		assertThat(c.getBody()).isEqualTo("원래 댓글");
+		assertThat(c.getUpdatedAt()).isNull();
+	}
+
+	@Test
+	void updateComment_missingComment_404() {
+		when(comments.findById(99L)).thenReturn(Optional.empty());
+		assertError(() -> service.updateComment(99L, new BoardCommentUpdateRequest("x"), "staff"), ErrorCode.NOT_FOUND);
+	}
+
+	@Test
+	void updateComment_vuln43On_otherUserCanEdit() {
+		when(vulnToggle.on("4-3")).thenReturn(true);
+		BoardComment c = comment(7L, staff);
+
+		service.updateComment(7L, new BoardCommentUpdateRequest("남이 고침"), "other");
+
+		assertThat(c.getBody()).isEqualTo("남이 고침");
+	}
+	// === [FEAT crud] END ===
 
 	@Test
 	void uploadAttachments_notArchive_400() {

@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -36,6 +37,11 @@ public class DocumentComment extends BaseTimeEntity {
 
 	@Column(nullable = false, length = 1000)
 	private String body;
+
+	// === [FEAT crud] owner:P3 | START ===
+	/** 수정 시각 (V14). null이면 수정한 적 없음. 수정 메서드는 문서 댓글 수정 이슈에서 추가 */
+	private LocalDateTime updatedAt;
+	// === [FEAT crud] END ===
 
 	@Builder
 	private DocumentComment(Document document, AppUser author, String body) {

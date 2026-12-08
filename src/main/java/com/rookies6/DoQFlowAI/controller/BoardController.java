@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.controller;
 
 import com.rookies6.DoQFlowAI.dto.request.BoardCommentCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.BoardCommentUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
@@ -104,6 +105,17 @@ public class BoardController {
 			Authentication authentication) {
 		return ApiResponse.ok(boardService.createComment(id, request, principal(authentication)));
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	// 댓글 수정 (작성자만 허용, 4-3 ON이면 남의 댓글도)
+	@PatchMapping("/comments/{id}")
+	public ApiResponse<BoardCommentResponse> updateComment(
+			@PathVariable Long id,
+			@Valid @RequestBody BoardCommentUpdateRequest request,
+			Authentication authentication) {
+		return ApiResponse.ok(boardService.updateComment(id, request, principal(authentication)));
+	}
+	// === [FEAT crud] END ===
 
 	// < API 73 > 댓글 삭제 (작성자만 허용)
 	@DeleteMapping("/comments/{id}")

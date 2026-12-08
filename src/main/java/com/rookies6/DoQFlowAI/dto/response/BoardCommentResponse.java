@@ -13,6 +13,10 @@ public record BoardCommentResponse(
 		int authorRankLevel,
 		boolean mine,
 		Instant createdAt,
+		// === [FEAT crud] owner:P3 | START ===
+		// 수정한 적 없으면 null
+		Instant updatedAt,
+		// === [FEAT crud] END ===
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		String authorEmail
 ) {
@@ -28,6 +32,7 @@ public record BoardCommentResponse(
 				author != null ? author.getRankLevel() : 0,
 				isMine,
 				ApiTime.toInstant(comment.getCreatedAt()),
+				ApiTime.toInstant(comment.getUpdatedAt()),
 				exposeAuthorEmail && author != null ? author.getEmail() : null
 		);
 	}
