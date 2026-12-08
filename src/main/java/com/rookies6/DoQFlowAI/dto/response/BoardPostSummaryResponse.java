@@ -16,6 +16,10 @@ public record BoardPostSummaryResponse(
 		int commentCount,
 		int attachmentCount,
 		Instant createdAt,
+		// === [FEAT crud] owner:P3 | START ===
+		// 목록의 "(수정됨)" 표시용. 작성 시에는 createdAt과 같다
+		Instant updatedAt,
+		// === [FEAT crud] END ===
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		String authorEmail
 ) {
@@ -35,6 +39,7 @@ public record BoardPostSummaryResponse(
 				commentCount,
 				attachmentCount,
 				ApiTime.toInstant(post.getCreatedAt()),
+				ApiTime.toInstant(post.getUpdatedAt()),
 				exposeAuthorEmail && author != null ? author.getEmail() : null
 		);
 	}
