@@ -10,7 +10,6 @@ import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.entity.RankLevel;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -25,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 관리자 사용자 관리 < API 39~42 >, 직급 변경 < API 38 > — 모두 ADMIN만, 대상은 일반 계정(role USER)만
+ * 관리자 사용자 관리 < API 39~42 >, 직급 변경 < API 38 > — 모두 관리자(직급 3)만, 대상은 일반 계정(사원, 팀장)만
  *
  * <p>대상은 경로의 userId(publicId, UUID)로 찾는다. 관리자 계정이거나 없으면 404.
  * 토큰 폐기는 상태를 바꾸기 전에 하고, 폐기 뒤 다시 읽어서 바꾼다(PasswordService.revokeAllSessions 참고).
@@ -47,7 +46,7 @@ public class AdminUserService {
 		adminGuard.requireAdmin(me);
 		String keyword = (q == null || q.isBlank()) ? null : q.trim();
 		PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-		return PageResponse.of(adminUsers.search(UserRole.USER, status, rank, keyword, pageable), this::view);
+		return PageResponse.of(adminUsers.search(status, rank, keyword, pageable), this::view);
 	}
 
 	/** < API 40 > 정지 — 정상 계정만. 그 사용자 로그인 토큰 전부 폐기 */
@@ -101,7 +100,7 @@ public class AdminUserService {
 	}
 
 	/**
-	 * < API 38 > 직급 변경 — ADMIN만. 직급만 바꾸고 role은 바꾸지 않는다.
+	 * < API 38 > 직급 변경 — 관리자만. 관리자 승격(3)은 API로 할 수 없다.
 	 * 관리자 계정은 대상 아님(404), 탈퇴 계정과 1, 2 외의 값은 400.
 	 */
 	@Transactional

@@ -4,7 +4,6 @@ package com.rookies6.DoQFlowAI.service;
 import com.rookies6.DoQFlowAI.dto.response.AdminStatsResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.PasswordResetStatus;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.AdminStatsRepository;
@@ -35,7 +34,7 @@ public class AdminStatsService {
 		// 🔴 INSECURE(토글 on): 화면 메뉴만 숨기고 서버는 역할을 확인하지 않아 일반 계정도 200
 		// === [VULN 3-4] END ===
 		return new AdminStatsResponse(
-				statsRepository.countUsers(UserRole.USER, UserStatus.WITHDRAWN),
+				statsRepository.countUsers(UserStatus.WITHDRAWN),
 				statsRepository.countDocuments(),
 				statsRepository.countVersionsSince(LocalDateTime.now().minusDays(WEEKLY_DAYS)),
 				resetRequests.countByStatus(PasswordResetStatus.PENDING));

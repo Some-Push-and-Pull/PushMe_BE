@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.dto.request.AccountWithdrawRequest;
 import com.rookies6.DoQFlowAI.entity.AppUser;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -48,14 +47,14 @@ class AccountServiceTest {
 		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit);
 		service = new AccountService(users, encoder, passwordService, audit, mock(VulnToggle.class));
 
-		staff = user(1L, "staff@example.com", UserRole.USER);
-		other = user(3L, "other@example.com", UserRole.USER);
-		admin = user(2L, "admin@pushme.md", UserRole.ADMIN);
+		staff = user(1L, "staff@example.com", 1);
+		other = user(3L, "other@example.com", 1);
+		admin = user(2L, "admin@pushme.md", 3);
 	}
 
-	private AppUser user(long id, String email, UserRole role) {
+	private AppUser user(long id, String email, int rankLevel) {
 		AppUser u = AppUser.builder().email(email).passwordHash(encoder.encode("myPass123"))
-				.name("이름").rankLevel(1).role(role).build();
+				.name("이름").rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		when(users.findById(id)).thenReturn(Optional.of(u));
 		return u;

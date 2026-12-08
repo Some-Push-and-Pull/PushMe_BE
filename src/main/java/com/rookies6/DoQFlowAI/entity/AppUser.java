@@ -50,11 +50,7 @@ public class AppUser extends BaseTimeEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private UserStatus status;
-
-	/** 시스템 역할 (V4__user_status_role.sql). 직급과 다르다. JWT에는 넣지 않는다 */
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 10)
-	private UserRole role;
+	// [FEAT rank3] role 칸(V4)은 DB에 남지만 매핑하지 않는다. INSERT 시 DB 기본값 'USER'가 들어간다
 	// === [FEAT account] END ===
 
 	// === [FEAT password] owner:P1 | START ===
@@ -67,11 +63,11 @@ public class AppUser extends BaseTimeEntity {
 	// === [FEAT password] END ===
 
 	/**
-	 * role은 넣지 않으면 USER다. 회원가입은 role을 넘기지 않으므로 항상 USER로 만들어진다.
-	 * ADMIN은 lab의 LabAdminInitializer만 넘긴다.
+	 * 관리자는 rankLevel 3이다. 회원가입은 @Max(2)라 3을 넘길 수 없다.
+	 * 관리자 계정은 lab의 LabAdminInitializer만 만든다.
 	 */
 	@Builder
-	private AppUser(String email, String passwordHash, String name, int rankLevel, UserRole role) {
+	private AppUser(String email, String passwordHash, String name, int rankLevel) {
 		this.publicId = UUID.randomUUID().toString();
 		this.email = email;
 		this.passwordHash = passwordHash;
@@ -79,7 +75,6 @@ public class AppUser extends BaseTimeEntity {
 		this.rankLevel = rankLevel;
 		// === [FEAT account] owner:P1 | START ===
 		this.status = UserStatus.ACTIVE;
-		this.role = (role == null) ? UserRole.USER : role;
 		// === [FEAT account] END ===
 	}
 
@@ -88,10 +83,17 @@ public class AppUser extends BaseTimeEntity {
 		return status == UserStatus.ACTIVE;
 	}
 
-	/** 관리자 판정은 이 값(DB)으로만 한다. 토큰이나 요청 값을 믿지 않는다 */
+	// === [FEAT rank3] owner:P3 | START ===
+	/** 관리자(직급 3) 판정. 이 값(DB)으로만 한다. 토큰이나 요청 값을 믿지 않는다 */
 	public boolean isAdmin() {
-		return role == UserRole.ADMIN;
+		return rankLevel == RankLevel.ADMIN.level();
 	}
+
+	/** 팀장 이상(직급 2, 3) 판정. 관리자는 팀장 기능을 전부 쓴다 */
+	public boolean isLeaderOrAbove() {
+		return rankLevel >= RankLevel.LEAD.level();
+	}
+	// === [FEAT rank3] END ===
 
 	/** 본인 탈퇴. 행은 지우지 않는다(하위 데이터 FK가 RESTRICT) */
 	public void withdraw() {
@@ -105,17 +107,9 @@ public class AppUser extends BaseTimeEntity {
 		}
 	}
 
-	/** 관리자 직급 변경 < API 38 >. 직급만 바꾸고 역할(role)은 바꾸지 않는다. 값 검사는 서비스가 한다 */
+	/** 관리자 직급 변경 < API 38 >. 값 검사는 서비스가 한다 */
 	public void changeRankLevel(int rankLevel) {
 		this.rankLevel = rankLevel;
-	}
-
-	/**
-	 * [VULN 4-5] 실습 전용 — 프로필 수정 취약 분기에서만 부른다. 안전 코드에서는 역할을 바꾸는 경로가 없다.
-	 * 관리자 계정은 LabAdminInitializer(lab) 또는 DB 직접 입력으로만 만든다.
-	 */
-	public void changeRoleForLab(UserRole role) {
-		this.role = role;
 	}
 
 	/** 관리자 정지 해제. 탈퇴 계정은 되살리지 않는다 */

@@ -19,7 +19,6 @@ import com.rookies6.DoQFlowAI.entity.Document;
 import com.rookies6.DoQFlowAI.entity.DocumentComment;
 import com.rookies6.DoQFlowAI.entity.DocumentPermission;
 import com.rookies6.DoQFlowAI.entity.PermissionStatus;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.DocumentNotFoundException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -81,7 +80,7 @@ class DocumentCommentServiceTest {
 
 	private AppUser user(long id, String name, int rankLevel) {
 		AppUser u = AppUser.builder().email(name + "@example.com").passwordHash("FAKE-LAB-HASH")
-				.name(name).rankLevel(rankLevel).role(UserRole.USER).build();
+				.name(name).rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		return u;
 	}
@@ -184,6 +183,22 @@ class DocumentCommentServiceTest {
 		assertThat(filtered).extracting(MentionCandidateResponse::name).containsExactly("reader");
 		assertThat(filtered.get(0).uuid()).isEqualTo(reader.getPublicId());
 	}
+
+	// === [FEAT rank3] owner:P3 | START ===
+	@Test
+	void mentionCandidates_excludesAdmin() {
+		AppUser admin = user(9L, "admin", 3);
+		DocumentPermission reader = DocumentPermission.builder().document(document).user(this.reader).grantedBy(owner).build();
+		DocumentPermission adminPerm = DocumentPermission.builder().document(document).user(admin).grantedBy(owner).build();
+		ReflectionTestUtils.setField(reader, "status", PermissionStatus.ACCEPTED);
+		ReflectionTestUtils.setField(adminPerm, "status", PermissionStatus.ACCEPTED);
+		when(permissions.findByDocumentIdWithUser(10L)).thenReturn(List.of(reader, adminPerm));
+
+		List<MentionCandidateResponse> all = service.mentionCandidates(owner, 10L, null);
+
+		assertThat(all).extracting(MentionCandidateResponse::name).containsExactly("reader");
+	}
+	// === [FEAT rank3] END ===
 
 	@Test
 	void mentionCandidates_queryOver20_400() {

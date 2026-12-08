@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
@@ -32,7 +31,7 @@ class AccountStatusInterceptorTest {
 		users = mock(AppUserRepository.class);
 		interceptor = new AccountStatusInterceptor(users);
 		user = AppUser.builder().email("a@test.com").passwordHash("hash")
-				.name("name").rankLevel(1).role(UserRole.USER).build();
+				.name("name").rankLevel(1).build();
 		ReflectionTestUtils.setField(user, "id", 1L);
 		when(users.findByPublicId(user.getPublicId())).thenReturn(Optional.of(user));
 		SecurityContextHolder.getContext().setAuthentication(

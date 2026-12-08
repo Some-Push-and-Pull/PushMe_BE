@@ -80,7 +80,13 @@ public class DocumentService {
 			if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
 				rankHeader = attrs.getRequest().getHeader("X-User-Rank");
 			}
-			if (!String.valueOf(RankLevel.LEAD.level()).equals(rankHeader)) {
+			int headerRank;
+			try {
+				headerRank = Integer.parseInt(rankHeader);
+			} catch (NumberFormatException e) {
+				headerRank = 0;
+			}
+			if (headerRank < RankLevel.LEAD.level()) {   // 팀장 이상(2, 3)이면 통과
 				throw new ForbiddenException("X-User-Rank=" + rankHeader);
 			}
 		} else {

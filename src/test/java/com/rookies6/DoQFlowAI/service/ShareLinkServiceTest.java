@@ -17,7 +17,6 @@ import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.Document;
 import com.rookies6.DoQFlowAI.entity.DocumentShareLink;
 import com.rookies6.DoQFlowAI.entity.DocumentVersion;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.VersionStatus;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.DocumentNotFoundException;
@@ -75,7 +74,7 @@ class ShareLinkServiceTest {
 
 	private AppUser user(long id, String name) {
 		AppUser u = AppUser.builder().email(name + "@example.com").passwordHash("FAKE-LAB-HASH")
-				.name(name).rankLevel(1).role(UserRole.USER).build();
+				.name(name).rankLevel(1).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		return u;
 	}

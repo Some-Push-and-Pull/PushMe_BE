@@ -2,7 +2,6 @@
 package com.rookies6.DoQFlowAI.repository;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import java.time.LocalDateTime;
 import org.springframework.data.jpa.repository.Query;
@@ -17,9 +16,9 @@ import org.springframework.data.repository.query.Param;
  */
 public interface AdminStatsRepository extends Repository<AppUser, Long> {
 
-	/** 일반 사용자 계정 수 — role USER, 탈퇴 제외(정상과 정지 포함), 관리자 계정 제외 */
-	@Query("select count(u) from AppUser u where u.role = :role and u.status <> :excluded")
-	long countUsers(@Param("role") UserRole role, @Param("excluded") UserStatus excluded);
+	/** 일반 사용자 계정 수 — 사원, 팀장(직급 3 관리자 제외), 탈퇴 제외(정상과 정지 포함) */
+	@Query("select count(u) from AppUser u where u.rankLevel < 3 and u.status <> :excluded")
+	long countUsers(@Param("excluded") UserStatus excluded);
 
 	/** 전체 문서 수 */
 	@Query("select count(d) from Document d")

@@ -11,7 +11,6 @@ import com.rookies6.DoQFlowAI.dto.request.ProfileUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.ProfileResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.UserProfile;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -67,19 +66,19 @@ class ProfileServiceTest {
 	}
 
 	@Test
-	void updateIgnoresRankLevelAndRole() {
-		ProfileResponse p = service.update(staff, new ProfileUpdateRequest("010-1234-5678", "안녕하세요", 2, "ADMIN"));
+	void updateIgnoresRankLevel() {
+		ProfileResponse p = service.update(staff, new ProfileUpdateRequest("010-1234-5678", "안녕하세요", 3));
 
 		assertThat(p.phone()).isEqualTo("010-1234-5678");
 		assertThat(p.bio()).isEqualTo("안녕하세요");
 		assertThat(staff.getRankLevel()).isEqualTo(1);
-		assertThat(staff.getRole()).isEqualTo(UserRole.USER);
+		assertThat(staff.isAdmin()).isFalse();
 	}
 
 	@Test
 	void nullKeepsAndBlankClears() {
-		service.update(staff, new ProfileUpdateRequest("010-1111-2222", "소개", null, null));
-		ProfileResponse p = service.update(staff, new ProfileUpdateRequest(null, "", null, null));
+		service.update(staff, new ProfileUpdateRequest("010-1111-2222", "소개", null));
+		ProfileResponse p = service.update(staff, new ProfileUpdateRequest(null, "", null));
 		assertThat(p.phone()).isEqualTo("010-1111-2222");
 		assertThat(p.bio()).isNull();
 	}

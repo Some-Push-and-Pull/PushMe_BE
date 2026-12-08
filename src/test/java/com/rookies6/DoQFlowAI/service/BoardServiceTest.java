@@ -21,7 +21,6 @@ import com.rookies6.DoQFlowAI.entity.BoardAttachment;
 import com.rookies6.DoQFlowAI.entity.BoardCategory;
 import com.rookies6.DoQFlowAI.entity.BoardComment;
 import com.rookies6.DoQFlowAI.entity.BoardPost;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -80,7 +79,7 @@ class BoardServiceTest {
 
 	private AppUser user(long id, String principal, int rankLevel) {
 		AppUser u = AppUser.builder().email(principal + "@example.com").passwordHash("FAKE-LAB-HASH")
-				.name(principal).rankLevel(rankLevel).role(UserRole.USER).build();
+				.name(principal).rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		when(users.findByPublicId(principal)).thenReturn(Optional.of(u));
 		return u;
@@ -185,6 +184,18 @@ class BoardServiceTest {
 		assertThat(detail.title()).isEqualTo("공지");
 		assertThat(detail.mine()).isTrue();
 	}
+
+	// === [FEAT rank3] owner:P3 | START ===
+	@Test
+	void createPost_noticeByAdmin_allowed() {
+		user(4L, "admin", 3);
+		when(posts.save(any(BoardPost.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		BoardPostDetailResponse detail = service.createPost("notice", new BoardPostCreateRequest("공지", "본문"), "admin");
+
+		assertThat(detail.title()).isEqualTo("공지");
+	}
+	// === [FEAT rank3] END ===
 
 	@Test
 	void createPost_withoutLogin_401() {

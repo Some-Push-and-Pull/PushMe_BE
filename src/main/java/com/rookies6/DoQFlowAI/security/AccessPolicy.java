@@ -4,7 +4,6 @@ import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.Document;
 import com.rookies6.DoQFlowAI.entity.DocumentVersion;
 import com.rookies6.DoQFlowAI.entity.PermissionStatus;
-import com.rookies6.DoQFlowAI.entity.RankLevel;
 import com.rookies6.DoQFlowAI.exception.DocumentNotFoundException;
 import com.rookies6.DoQFlowAI.exception.ForbiddenException;
 import com.rookies6.DoQFlowAI.exception.UserNotFoundException;
@@ -29,13 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>권한 세 갈래</b> (04 §5)
  * <ul>
  *   <li>읽기 — 그 문서의 등록자이거나, document_permission에 ACCEPTED 행이 있음</li>
- *   <li>등록 — 직급이 팀장(2)</li>
+ *   <li>등록 — 직급이 팀장 이상(2, 3)</li>
  *   <li>쓰기 — 그 문서의 등록자 본인 (버전 추가·삭제, 초대 관리)</li>
  * </ul>
  *
- * <p><b>직급은 사원(1)·팀장(2) 2단계이고 role 컬럼은 없다.</b>
- * 설계서 04·05에 남아 있는 "부장(4) 또는 ADMIN" 표기는 머지된 V1 스키마와 맞지 않는다.
- * 이 클래스는 스키마를 기준으로 하며 ADMIN 분기를 두지 않는다. 설계서 수정은 이슈 J.
+ * <p><b>직급은 사원(1) < 팀장(2) < 관리자(3) 3단계다 (V13).</b>
+ * 관리자는 팀장 기능을 전부 쓴다. role 칸(V4)은 DB에 남아 있지만 코드에서는 쓰지 않는다.
  *
  * <p><b>404와 403을 섞지 않는다.</b> 못 읽는 문서는 404, 읽을 수는 있으나 등록자가 아니면 403이다.
  * 못 읽는 문서에 403을 쓰면 응답 코드만으로 문서의 존재가 드러난다 < SEC-03 >
@@ -126,7 +124,7 @@ public class AccessPolicy {
 	// ------------------------------------------------------------------ 등록
 
 	/**
-	 * 문서를 등록할 수 있는 직급인지 판정한다. 팀장(2)만 가능하다.
+	 * 문서를 등록할 수 있는 직급인지 판정한다. 팀장 이상(2, 3)만 가능하다.
 	 *
 	 * <p>직급은 <b>토큰이 아니라 DB에서</b> 읽는다. 토큰에 직급을 넣으면
 	 * 직급이 바뀐 뒤에도 기존 토큰이 만료될 때까지 예전 권한으로 통과한다 < R-2 >
@@ -136,7 +134,7 @@ public class AccessPolicy {
 	public void registerOrThrow(Long userId) {
 		AppUser user = users.findById(userId)
 				.orElseThrow(() -> new UserNotFoundException("userId=" + userId));
-		if (user.getRankLevel() != RankLevel.LEAD.level()) {
+		if (!user.isLeaderOrAbove()) {
 			throw new ForbiddenException("rankLevel=" + user.getRankLevel() + " cannot register");
 		}
 	}
@@ -144,7 +142,7 @@ public class AccessPolicy {
 	/** 화면 분기용. 막는 목적이면 registerOrThrow를 쓴다 */
 	public boolean canRegister(Long userId) {
 		return users.findById(userId)
-				.map(u -> u.getRankLevel() == RankLevel.LEAD.level())
+				.map(AppUser::isLeaderOrAbove)
 				.orElse(false);
 	}
 

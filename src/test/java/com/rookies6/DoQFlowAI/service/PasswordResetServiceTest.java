@@ -16,7 +16,6 @@ import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.PasswordResetFilter;
 import com.rookies6.DoQFlowAI.entity.PasswordResetRequest;
 import com.rookies6.DoQFlowAI.entity.PasswordResetStatus;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -55,17 +54,17 @@ class PasswordResetServiceTest {
 		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit);
 		service = new PasswordResetService(users, requests, passwordService, new AdminGuard(), audit, vulnToggle);
 
-		staff = user(1L, "staff@example.com", UserRole.USER);
-		admin = user(2L, "admin@pushme.md", UserRole.ADMIN);
+		staff = user(1L, "staff@example.com", 1);
+		admin = user(2L, "admin@pushme.md", 3);
 		when(users.getReferenceById(2L)).thenReturn(admin);
 		when(users.getReferenceById(1L)).thenReturn(staff);
 		when(users.findById(1L)).thenReturn(Optional.of(staff));
 		when(users.findById(2L)).thenReturn(Optional.of(admin));
 	}
 
-	private AppUser user(long id, String email, UserRole role) {
+	private AppUser user(long id, String email, int rankLevel) {
 		AppUser u = AppUser.builder().email(email).passwordHash(encoder.encode("oldPass123"))
-				.name("이름").rankLevel(1).role(role).build();
+				.name("이름").rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		return u;
 	}

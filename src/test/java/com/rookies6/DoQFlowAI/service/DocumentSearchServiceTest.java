@@ -15,7 +15,6 @@ import com.rookies6.DoQFlowAI.dto.response.DocumentSummaryResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.Document;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -45,7 +44,7 @@ class DocumentSearchServiceTest {
 		nativeQuery = mock(DocumentSearchNativeQuery.class);
 		service = new DocumentSearchService(repository, nativeQuery, mock(VulnToggle.class));
 		me = AppUser.builder().email("me@example.com").passwordHash("FAKE-LAB-HASH")
-				.name("me").rankLevel(2).role(UserRole.USER).build();
+				.name("me").rankLevel(2).build();
 		ReflectionTestUtils.setField(me, "id", 1L);
 		when(repository.searchAccessible(any(), anyString(), any(Pageable.class)))
 				.thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
@@ -95,7 +94,7 @@ class DocumentSearchServiceTest {
 	@Test
 	void search_mapsToDocumentSummary() {
 		AppUser owner = AppUser.builder().email("o@example.com").passwordHash("FAKE-LAB-HASH")
-				.name("owner").rankLevel(2).role(UserRole.USER).build();
+				.name("owner").rankLevel(2).build();
 		ReflectionTestUtils.setField(owner, "id", 2L);
 		Document doc = Document.builder().name("롤백 절차").description("운영").uploadedBy(owner).build();
 		ReflectionTestUtils.setField(doc, "id", 10L);
