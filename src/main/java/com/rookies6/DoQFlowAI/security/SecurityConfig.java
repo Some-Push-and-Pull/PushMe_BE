@@ -48,7 +48,7 @@ public class SecurityConfig {
 			"/actuator/health",
 			"/actuator/info",
 			// === [FEAT account] owner:P1 | START ===
-			// 비밀번호 초기화 요청(로그인 없이 이메일로 요청). 승인과 목록은 관리자 API(/admin/reset-requests/**)라 공개하지 않는다.
+			// 비밀번호 초기화 요청(로그인 없이 이메일로 요청). 승인과 목록은 관리자 API(/ops/reset-requests/**)라 공개하지 않는다.
 			// 메일을 보내지 않는 관리자 승인 방식이라 lab과 AWS 모두 같은 동작이다
 			"/auth/reset-requests",
 			// === [FEAT account] END ===

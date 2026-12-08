@@ -220,15 +220,15 @@ class ApiControllerIntegrationTest {
 	@Test
 	@DisplayName("팀장 관리 API는 사원 직접 호출을 거절하고 등록자 본인의 문서만 노출한다")
 	void managementRequiresLeadAndFiltersOwnership() throws Exception {
-		mvc.perform(get("/management/documents")).andExpect(status().isUnauthorized());
-		mvc.perform(get("/management/documents").header(HttpHeaders.AUTHORIZATION, invitedToken))
+		mvc.perform(get("/ops/documents")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/ops/documents").header(HttpHeaders.AUTHORIZATION, invitedToken))
 				.andExpect(status().isForbidden());
 		AppUser otherLead = tx.execute(status -> {
 			AppUser other = user("other-lead-" + UUID.randomUUID(), 2);
 			em.persist(Document.builder().name("다른 팀장의 문서").uploadedBy(other).build());
 			return other;
 		});
-		mvc.perform(get("/management/documents").header(HttpHeaders.AUTHORIZATION, leadToken))
+		mvc.perform(get("/ops/documents").header(HttpHeaders.AUTHORIZATION, leadToken))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
 				.andExpect(jsonPath("$.data.content[0].documentId").value(documentId));
 		mvc.perform(get("/documents/{id}", documentId).header(HttpHeaders.AUTHORIZATION, bearer(otherLead)))

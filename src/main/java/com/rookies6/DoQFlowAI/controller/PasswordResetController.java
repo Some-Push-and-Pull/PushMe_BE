@@ -37,21 +37,21 @@ public class PasswordResetController {
 	}
 
 	/** < API 34 > 초기화 요청 목록 — ADMIN만. status는 PENDING(기본) 또는 HANDLED */
-	@GetMapping("/admin/reset-requests")
+	@GetMapping("/ops/reset-requests")   // [FEAT ops] owner:P3 /admin → /ops
 	public ApiResponse<List<PasswordResetRequestResponse>> list(@CurrentUser AppUser me,
 			@RequestParam(defaultValue = "PENDING") PasswordResetFilter status) {
 		return ApiResponse.ok(passwordResetService.list(me, status));
 	}
 
 	/** < API 35 > 승인 — ADMIN만. 응답의 tempPassword는 이번 한 번만 볼 수 있다 */
-	@PostMapping("/admin/reset-requests/{requestId}/approve")
+	@PostMapping("/ops/reset-requests/{requestId}/approve")
 	public ApiResponse<PasswordResetDecisionResponse> approve(@CurrentUser AppUser me, @PathVariable Long requestId) {
 		return ApiResponse.ok(passwordResetService.approve(me, requestId),
 				"임시 비밀번호는 지금 한 번만 볼 수 있어요. 사용자에게 직접 전달해 주세요.");
 	}
 
 	/** < API 35 > 거절 — ADMIN만 */
-	@PostMapping("/admin/reset-requests/{requestId}/reject")
+	@PostMapping("/ops/reset-requests/{requestId}/reject")
 	public ApiResponse<PasswordResetRequestResponse> reject(@CurrentUser AppUser me, @PathVariable Long requestId) {
 		return ApiResponse.ok(passwordResetService.reject(me, requestId), "초기화 요청을 거절했어요.");
 	}

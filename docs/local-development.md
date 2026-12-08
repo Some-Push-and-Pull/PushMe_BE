@@ -13,7 +13,7 @@
 - nginx 설정 변경은 별도 설정 적용/재기동이 필요하다. 이 목록만으로 nginx가 바뀌지 않는다.
 - 이 변경은 플래그 읽기 기반만 제공한다. 실제 취약 분기는 아직 구현하지 않았다.
 - off는 취약 코드의 산출물 제외를 뜻하지 않는다. 운영 배포는 별도 빌드/산출물 검사가 필요하다.
-- 직급은 사원(1) < 팀장(2) < 관리자(3) 3단계다(V13). 관리자는 팀장 기능을 전부 쓴다. `role` 칸은 DB에만 남아 있고 코드에서 쓰지 않는다. `/manage`는 팀장 문서 관리이며 env 설정 화면이 아니다.
+- 직급은 사원(1) < 팀장(2) < 관리자(3) 3단계다(V13). 관리자는 팀장 기능을 전부 쓴다. `role` 칸은 DB에만 남아 있고 코드에서 쓰지 않는다. 운영 관리 경로는 `/ops`(현황, 사용자 관리, 비밀번호 초기화 요청, 문서 관리, 콘텐츠 관리, 사원 조회)다. `/admin`은 3-4 ON일 때만 열린다.
 - lab 관리자 계정: `hongseoyeon@pushme.md`(홍서연, 직급 3), 비밀번호는 `LAB_ADMIN_PASSWORD`(없으면 `FAKE-LAB-Admin1234!`). lab 프로필 기동 시 자동 생성되고, 예전 `admin@pushme.md`는 정지된다. 회원가입으로는 관리자를 만들 수 없다.
 - 권한이 바뀐 뒤에는 로그아웃 후 다시 로그인해야 화면에 반영된다.
 - V2 마이그레이션은 이력 호환을 위해 보존하며 V3가 사용하지 않는 `vuln_flags`만 삭제한다.
@@ -90,7 +90,7 @@ DB 비밀번호는 최초 볼륨 생성 시 설정된다. 기존 볼륨이 있�
 - `GET /api/help?page=guide|terms|privacy`, 화면 `/help`: 고정 안내만 선택한다.
 - `GET /api/documents/{documentId}/versions/{versionNo}/download`: 문서 읽기 권한으로 원본을 받는다.
 - `/login?returnUrl=...`: 검증된 내부 경로로만 복귀한다. 별도 `/go` API는 없다.
-- `/manage`, `GET /api/management/documents`: 팀장만 본인이 등록한 문서를 관리한다.
+- `/ops/documents`, `GET /api/ops/documents`: 팀장 이상이 문서를 관리한다(운영 관리 > 문서 관리). 예전 `/manage`, `/api/management/documents`에서 옮겼다.
 - `SIGNUP_KEY_LEAD`: 팀장 가입 때 서버에서 검증한다. 없거나 틀리면 400, 사원 가입에는 불필요.
 
 프론트에서 컴포넌트 밖의 플래그 조회는 `src/utils/vulnFlags.js`의 `isVulnEnabled(id)`를 사용한다.

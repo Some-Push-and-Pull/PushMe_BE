@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 관리자 사용자 관리 API < API 39~42 >, 직급 변경 < API 38 > — 모두 ADMIN만, 경로의 userId는 publicId(UUID)
  */
 @RestController
-@RequestMapping("/admin/users")
+@RequestMapping("/ops/users")   // [FEAT ops] owner:P3 /admin/users → /ops/users
 @RequiredArgsConstructor
 public class AdminUserController {
 
