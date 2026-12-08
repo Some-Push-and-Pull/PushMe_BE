@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.controller;
 
 import com.rookies6.DoQFlowAI.dto.request.DocumentCommentCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.DocumentCommentUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
 import com.rookies6.DoQFlowAI.dto.response.DocumentCommentResponse;
 import com.rookies6.DoQFlowAI.dto.response.MentionCandidateResponse;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,6 +54,18 @@ public class DocumentCommentController {
 	public void delete(@CurrentUser AppUser me, @PathVariable Long documentId, @PathVariable Long commentId) {
 		commentService.delete(me, documentId, commentId);
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/** 댓글 수정 — 작성자만(4-3 ON이면 남의 댓글도), 아니면 404. { body } → 수정된 댓글 */
+	@PatchMapping("/comments/{commentId}")
+	public ApiResponse<DocumentCommentResponse> update(
+			@CurrentUser AppUser me,
+			@PathVariable Long documentId,
+			@PathVariable Long commentId,
+			@Valid @RequestBody DocumentCommentUpdateRequest request) {
+		return ApiResponse.ok(commentService.update(me, documentId, commentId, request));
+	}
+	// === [FEAT crud] END ===
 
 	/** < API 56 > 멘션 후보 — 등록자와 수락한 열람자 중 나를 뺀 최대 10명 */
 	@GetMapping("/mention-candidates")

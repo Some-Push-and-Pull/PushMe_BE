@@ -72,6 +72,7 @@ public enum AuditEventType {
     /** 문서 댓글, 공유, 도구 — 페어 B (P2 예빈) */
     COMMENT_CREATE,
     COMMENT_DELETE,
+    COMMENT_UPDATE,   // [FEAT crud] owner:P3 문서 댓글 수정
     SHARE_LINK_CREATE,
     SHARE_LINK_REVOKE,
     SHARE_LINK_ACCESS,
