@@ -90,10 +90,17 @@ public class ShareLinkService {
 	public void revoke(AppUser me, Long documentId, Long shareLinkId) {
 		accessPolicy.readOrNotFound(me.getId(), documentId);
 		DocumentShareLink link = links.findByIdAndDocumentId(shareLinkId, documentId)
-				.filter(l -> l.getCreatedBy() != null && me.getId().equals(l.getCreatedBy().getId()))
+				.filter(l -> (l.getCreatedBy() != null && me.getId().equals(l.getCreatedBy().getId())) || me.isAdmin())   // 만든 사람 또는 관리자
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND,
 						"공유 링크 없음 또는 만든 사람 아님: shareLinkId=" + shareLinkId + ", userId=" + me.getId()));
 		link.revoke();
+		// === [FEAT admin-content] owner:P3 | START ===
+		Long creatorId = link.getCreatedBy() != null ? link.getCreatedBy().getId() : null;
+		if (!me.getId().equals(creatorId)) {   // 관리자가 남의 링크를 회수
+			auditService.log(AuditEventType.ADMIN_CONTENT_OVERRIDE, AuditResult.SUCCESS, me.getId(), "SHARE_LINK",
+					shareLinkId, "authorId=" + creatorId);
+		}
+		// === [FEAT admin-content] END ===
 
 		auditService.log(
 				AuditEventType.SHARE_LINK_REVOKE,

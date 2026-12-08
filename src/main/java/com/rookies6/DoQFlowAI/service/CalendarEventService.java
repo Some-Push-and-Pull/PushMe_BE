@@ -61,7 +61,7 @@ public class CalendarEventService {
 
 	public CalendarEventResponse get(AppUser me, Long eventId) {
 		CalendarEvent event = events.findById(eventId)
-				.filter(e -> e.isVisibleTo(me.getId()))
+				.filter(e -> e.isVisibleTo(me.getId()) || me.isAdmin())   // 관리자는 비공개 일정도 열람
 				.orElseThrow(() -> notFound(eventId));
 		return toResponse(event, me);
 	}
@@ -126,6 +126,11 @@ public class CalendarEventService {
 	}
 
 	private List<CalendarEvent> findForList(AppUser me, LocalDateTime from, LocalDateTime to, Long ownerId) {
+		// === [FEAT admin-content] owner:P3 | START ===
+		if (me.isAdmin()) {   // 관리자는 비공개 포함 전체 일정
+			return events.findAllInRange(from, to);
+		}
+		// === [FEAT admin-content] END ===
 		// === [VULN 1-3] guideline:1-3 | owner:P2 | START ===
 		if (vulnToggle.on("1-3") && ownerId != null) {   // 🔴 INSECURE
 			// 요청의 ownerId를 그대로 믿어 그 사람의 비공개 일정까지 조회
@@ -156,14 +161,26 @@ public class CalendarEventService {
 		if (vulnToggle.on("4-3")) {   // 🔴 INSECURE
 			// 등록자 확인 생략, 일정 ID만 알면 남의 일정(비공개 포함)도 수정, 삭제
 			return event;
-		} else {                       // 🟢 SECURE
-			if (!event.isOwnedBy(me.getId())) {
+		} else {                       // 🟢 SECURE: 등록자 또는 관리자
+			if (!event.isOwnedBy(me.getId()) && !adminOverride(me, event)) {
 				throw notFound(eventId);
 			}
 			return event;
 		}
 		// === [VULN 4-3] END ===
 	}
+
+	// === [FEAT admin-content] owner:P3 | START ===
+	/** 등록자가 아닌 관리자(직급 3)의 일정 수정, 삭제. 허용하면 감사 로그에 원래 등록자를 남긴다 */
+	private boolean adminOverride(AppUser me, CalendarEvent event) {
+		if (!me.isAdmin()) {
+			return false;
+		}
+		auditService.log(AuditEventType.ADMIN_CONTENT_OVERRIDE, AuditResult.SUCCESS, me.getId(), "CALENDAR_EVENT",
+				event.getId(), "authorId=" + (event.getOwner() != null ? event.getOwner().getId() : null));
+		return true;
+	}
+	// === [FEAT admin-content] END ===
 
 	private Document linkableDocument(AppUser me, Long documentId) {
 		if (documentId == null) {

@@ -167,4 +167,13 @@ class MessageServiceTest {
 		assertThat(((MessageDebugResponse) result).senderUserId()).isEqualTo(1L);
 		verify(messages, never()).countByReceiverIdAndDeletedByReceiverFalseAndReadAtIsNull(anyLong());
 	}
+	// === [FEAT admin-content] owner:P3 | START ===
+
+	@Test
+	void admin_stillCannotReadOthersMessage() {
+		message(5L, alice, bob, "본문");
+		assertThatThrownBy(() -> service.get(admin, 5L)).isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND);
+	}
+	// === [FEAT admin-content] END ===
 }

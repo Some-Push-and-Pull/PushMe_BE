@@ -181,4 +181,38 @@ class CalendarEventServiceTest {
 
 		assertError(() -> service.update(me, 7L, Map.of("unknown", "x")), ErrorCode.VALIDATION_ERROR);
 	}
+	// === [FEAT admin-content] owner:P3 | START ===
+
+	private static AppUser admin() {
+		AppUser u = AppUser.builder().email("admin@example.com").passwordHash("FAKE-LAB-HASH")
+				.name("admin").rankLevel(3).build();
+		ReflectionTestUtils.setField(u, "id", 9L);
+		return u;
+	}
+
+	@Test
+	void admin_seesAndEditsOthersPrivateEvent() {
+		AppUser admin = admin();
+		CalendarEvent e = event(7L, other, CalendarVisibility.PRIVATE, null);
+		Map<String, Object> patch = new HashMap<>();
+		patch.put("title", "관리자 수정");
+
+		assertThat(service.get(admin, 7L)).isNotNull();
+		service.update(admin, 7L, patch);
+		service.delete(admin, 7L);
+
+		assertThat(e.getTitle()).isEqualTo("관리자 수정");
+		verify(events).delete(e);
+	}
+
+	@Test
+	void admin_listIncludesAllEvents() {
+		when(events.findAllInRange(any(), any())).thenReturn(List.of());
+
+		service.list(admin(), "2026-12-01", "2027-01-31", null);
+
+		verify(events).findAllInRange(any(), any());
+		verify(events, never()).findVisibleInRange(anyLong(), any(), any());
+	}
+	// === [FEAT admin-content] END ===
 }

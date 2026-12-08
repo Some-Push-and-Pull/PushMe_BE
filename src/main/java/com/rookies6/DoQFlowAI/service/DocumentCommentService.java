@@ -152,14 +152,27 @@ public class DocumentCommentService {
 		if (vulnToggle.on("4-3")) {   // 🔴 INSECURE
 			// 작성자 확인 생략, 문서를 볼 수 있으면 남의 댓글도 삭제
 			return;
-		} else {                       // 🟢 SECURE
-			if (comment.getAuthor() == null || !me.getId().equals(comment.getAuthor().getId())) {
+		} else {                       // 🟢 SECURE: 작성자 또는 관리자
+			if ((comment.getAuthor() == null || !me.getId().equals(comment.getAuthor().getId()))
+					&& !adminOverride(comment, me)) {
 				throw new BusinessException(ErrorCode.NOT_FOUND,
 						"댓글 삭제 권한 없음: commentId=" + comment.getId() + ", userId=" + me.getId());
 			}
 		}
 		// === [VULN 4-3] END ===
 	}
+
+	// === [FEAT admin-content] owner:P3 | START ===
+	/** 작성자가 아닌 관리자(직급 3)의 문서 댓글 수정, 삭제. 허용하면 감사 로그에 원래 작성자를 남긴다 */
+	private boolean adminOverride(DocumentComment comment, AppUser me) {
+		if (!me.isAdmin()) {
+			return false;
+		}
+		auditService.log(AuditEventType.ADMIN_CONTENT_OVERRIDE, AuditResult.SUCCESS, me.getId(), "DOCUMENT_COMMENT",
+				comment.getId(), "authorId=" + (comment.getAuthor() != null ? comment.getAuthor().getId() : null));
+		return true;
+	}
+	// === [FEAT admin-content] END ===
 
 	/** 등록자와 초대를 수락한 열람자 중 활성 계정. 키는 uuid(publicId) */
 	private Map<String, AppUser> readersOf(Document document) {

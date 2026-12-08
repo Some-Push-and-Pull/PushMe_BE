@@ -1,6 +1,8 @@
 package com.rookies6.DoQFlowAI.security;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
+import com.rookies6.DoQFlowAI.entity.AuditEventType;
+import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.entity.Document;
 import com.rookies6.DoQFlowAI.entity.DocumentVersion;
 import com.rookies6.DoQFlowAI.entity.PermissionStatus;
@@ -13,6 +15,7 @@ import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentPermissionRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentRepository;
 import com.rookies6.DoQFlowAI.repository.DocumentVersionRepository;
+import com.rookies6.DoQFlowAI.service.AuditService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +64,12 @@ public class AccessPolicy {
 	@Autowired
 	private VulnToggle vulnToggle;
 
+	// === [FEAT admin-content] owner:P3 | START ===
+	// 관리자가 남의 문서를 수정, 삭제할 때 감사 로그용. 기존 단위 테스트의 생성자 호출을 바꾸지 않으려고 필드 주입
+	@Autowired(required = false)
+	private AuditService audit;
+	// === [FEAT admin-content] END ===
+
 	// ------------------------------------------------------------------ 읽기
 
 	/**
@@ -83,6 +92,11 @@ public class AccessPolicy {
 		if (invited) {
 			return document;
 		}
+		// === [FEAT admin-content] owner:P3 | START ===
+		if (isAdminUser(userId)) {   // 관리자(직급 3)는 모든 문서를 열람
+			return document;
+		}
+		// === [FEAT admin-content] END ===
 		throw new DocumentNotFoundException(documentId);
 	}
 
@@ -114,12 +128,32 @@ public class AccessPolicy {
 			return document;
 		}
 		// 🟢 SECURE (원본 그대로)
-		if (!isOwner(document, userId)) {
+		if (!isOwner(document, userId) && !adminOverride(userId, document)) {   // 등록자 또는 관리자
 			throw new ForbiddenException("not the uploader: documentId=" + documentId);
 		}
 		return document;
 		// === [VULN 4-5] END ===
 	}
+
+	// === [FEAT admin-content] owner:P3 | START ===
+	/** 관리자(직급 3)인지 DB에서 읽어 판정한다 */
+	private boolean isAdminUser(Long userId) {
+		return users != null && userId != null
+				&& users.findById(userId).map(AppUser::isAdmin).orElse(false);
+	}
+
+	/** 등록자가 아닌 관리자의 문서 쓰기. 허용하면 감사 로그에 원래 등록자를 남긴다 */
+	private boolean adminOverride(Long userId, Document document) {
+		if (!isAdminUser(userId)) {
+			return false;
+		}
+		if (audit != null) {
+			audit.log(AuditEventType.ADMIN_CONTENT_OVERRIDE, AuditResult.SUCCESS, userId, "DOCUMENT",
+					document.getId(), "authorId=" + document.getUploadedBy().getId());
+		}
+		return true;
+	}
+	// === [FEAT admin-content] END ===
 
 	// ------------------------------------------------------------------ 등록
 

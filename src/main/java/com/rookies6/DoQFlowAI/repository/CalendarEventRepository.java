@@ -26,6 +26,18 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, Lo
 			@Param("from") LocalDateTime from,
 			@Param("to") LocalDateTime to);
 
+	// === [FEAT admin-content] owner:P3 | START ===
+	/** 관리자 전용 — 기간과 겹치는 전체 일정(비공개 포함) */
+	@EntityGraph(attributePaths = {"owner", "document"})
+	@Query("""
+			select e from CalendarEvent e
+			 where e.endAt >= :from
+			   and e.startAt <= :to
+			 order by e.startAt asc, e.id asc
+			""")
+	List<CalendarEvent> findAllInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+	// === [FEAT admin-content] END ===
+
 	/** [VULN 1-3] 실습 전용 — 요청의 ownerId로 그 사람의 일정(비공개 포함) 조회. 토글 OFF이면 호출되지 않는다 */
 	@EntityGraph(attributePaths = {"owner", "document"})
 	@Query("""

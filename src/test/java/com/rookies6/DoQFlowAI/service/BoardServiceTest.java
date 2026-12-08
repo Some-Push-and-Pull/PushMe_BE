@@ -348,4 +348,31 @@ class BoardServiceTest {
 			assertThat(stored).hasSize(1).allMatch(path -> path.getFileName().toString().endsWith(".md"));
 		}
 	}
+	// === [FEAT admin-content] owner:P3 | START ===
+
+	@Test
+	void admin_canUpdateAndDeleteOthersPostAndComment() {
+		AppUser admin = user(9L, "admin", 3);
+		BoardPost p = post(5L, BoardCategory.QNA, staff);
+		BoardComment c = BoardComment.builder().post(p).author(staff).body("댓글").build();
+		ReflectionTestUtils.setField(c, "id", 7L);
+		when(comments.findById(7L)).thenReturn(Optional.of(c));
+
+		service.updateComment(7L, new BoardCommentUpdateRequest("관리자 수정"), "admin");
+		service.deleteComment(7L, "admin");
+		service.deletePost(5L, "admin");
+
+		assertThat(c.getBody()).isEqualTo("관리자 수정");
+		verify(comments).delete(c);
+		verify(posts).delete(p);
+		assertThat(admin.isAdmin()).isTrue();
+	}
+
+	@Test
+	void leader_stillCannotDeleteOthersPost() {
+		post(5L, BoardCategory.QNA, staff);
+		assertError(() -> service.deletePost(5L, "leader"), ErrorCode.NOT_FOUND);
+		verify(posts, never()).delete(any());
+	}
+	// === [FEAT admin-content] END ===
 }
