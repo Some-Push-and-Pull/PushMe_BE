@@ -18,7 +18,6 @@ import com.rookies6.DoQFlowAI.dto.response.AdminUserPasswordResetResponse;
 import com.rookies6.DoQFlowAI.dto.response.AdminUserResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -58,13 +57,13 @@ class AdminUserServiceTest {
 		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit);
 		service = new AdminUserService(users, adminUsers, passwordService, new AdminGuard(), audit, mock(VulnToggle.class));
 
-		staff = user(1L, "staff@example.com", UserRole.USER);
-		admin = user(2L, "admin@pushme.md", UserRole.ADMIN);
+		staff = user(1L, "staff@example.com", 1);
+		admin = user(2L, "admin@pushme.md", 3);
 	}
 
-	private AppUser user(long id, String email, UserRole role) {
+	private AppUser user(long id, String email, int rankLevel) {
 		AppUser u = AppUser.builder().email(email).passwordHash(encoder.encode("myPass123"))
-				.name("이름").rankLevel(1).role(role).build();
+				.name("이름").rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		when(users.findById(id)).thenReturn(Optional.of(u));
 		when(users.findByPublicId(u.getPublicId())).thenReturn(Optional.of(u));
@@ -92,14 +91,14 @@ class AdminUserServiceTest {
 
 	@Test
 	void listShowsMaskedEmailAndUuid() {
-		when(adminUsers.search(eq(UserRole.USER), any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of(staff)));
+		when(adminUsers.search(any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of(staff)));
 
 		PageResponse<?> page = service.list(admin, null, null, "  ", 0, 20);
 
 		AdminUserResponse row = (AdminUserResponse) page.content().get(0);
 		assertThat(row.userId()).isEqualTo(staff.getPublicId());
 		assertThat(row.maskedEmail()).isEqualTo("st***@example.com");
-		verify(adminUsers).search(eq(UserRole.USER), any(), any(), argThat(q -> q == null), any());
+		verify(adminUsers).search(any(), any(), argThat(q -> q == null), any());
 	}
 
 	@Test
@@ -151,7 +150,7 @@ class AdminUserServiceTest {
 	void adminChangesRankOnly() {
 		AdminUserResponse row = (AdminUserResponse) service.changeRank(admin, staff.getPublicId(), new RankChangeRequest(2));
 		assertThat(row.rankLevel()).isEqualTo(2);
-		assertThat(staff.getRole()).isEqualTo(UserRole.USER);   // 역할은 그대로
+		assertThat(staff.isAdmin()).isFalse();   // 관리자로 바뀌지 않음
 	}
 
 	@Test

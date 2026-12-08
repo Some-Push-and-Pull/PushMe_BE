@@ -128,6 +128,7 @@ public class DocumentCommentService {
 		}
 		return readersOf(document).values().stream()
 				.filter(user -> !user.getId().equals(me.getId()))
+				.filter(user -> !user.isAdmin())   // [FEAT rank3] owner:P3 관리자(직급 3)는 멘션 후보에서 뺀다
 				.filter(user -> query.isEmpty() || (user.getName() != null && user.getName().contains(query)))
 				.limit(MAX_CANDIDATES)
 				.map(MentionCandidateResponse::from)

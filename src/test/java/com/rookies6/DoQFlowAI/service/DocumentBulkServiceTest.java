@@ -18,7 +18,6 @@ import com.rookies6.DoQFlowAI.dto.response.BulkUploadResponse.Item;
 import com.rookies6.DoQFlowAI.dto.response.DocumentCreateResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.DocumentStatus;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.exception.ForbiddenException;
@@ -71,7 +70,7 @@ class DocumentBulkServiceTest {
 
 	private static AppUser user(long id, int rankLevel) {
 		AppUser u = AppUser.builder().email("u" + id + "@example.com").passwordHash("FAKE-LAB-HASH")
-				.name("u" + id).rankLevel(rankLevel).role(UserRole.USER).build();
+				.name("u" + id).rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		return u;
 	}

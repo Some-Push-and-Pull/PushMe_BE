@@ -23,7 +23,6 @@ import com.rookies6.DoQFlowAI.entity.BoardCategory;
 import com.rookies6.DoQFlowAI.entity.BoardComment;
 import com.rookies6.DoQFlowAI.entity.BoardPost;
 import com.rookies6.DoQFlowAI.entity.Poll;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -73,14 +72,14 @@ class OpsContentServiceTest {
 		service = new OpsContentService(opsContents, posts, boardComments, documentComments, polls, events,
 				boardService, new AdminGuard(), audit, vulnToggle);
 
-		admin = user(9L, "admin@pushme.md", 1, UserRole.ADMIN);
-		staff = user(1L, "staff@example.com", 1, UserRole.USER);
-		leader = user(2L, "leader@example.com", 2, UserRole.USER);
+		admin = user(9L, "admin@pushme.md", 3);
+		staff = user(1L, "staff@example.com", 1);
+		leader = user(2L, "leader@example.com", 2);
 	}
 
-	private static AppUser user(long id, String email, int rankLevel, UserRole role) {
+	private static AppUser user(long id, String email, int rankLevel) {
 		AppUser u = AppUser.builder().email(email).passwordHash("FAKE-LAB-HASH").name(email.substring(0, 3))
-				.rankLevel(rankLevel).role(role).build();
+				.rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		return u;
 	}

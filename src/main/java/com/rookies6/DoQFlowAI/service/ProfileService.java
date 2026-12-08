@@ -7,7 +7,6 @@ import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.entity.UserProfile;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -65,15 +64,12 @@ public class ProfileService {
 			profile.changeBio(req.bio().isBlank() ? null : req.bio());
 		}
 		// === [VULN 4-5] guideline:4-5 | owner:P1 | START ===
-		if (vulnToggle.on("4-5")) {   // 🔴 INSECURE: 요청의 rankLevel, role을 그대로 반영해 자기 권한 상승
+		if (vulnToggle.on("4-5")) {   // 🔴 INSECURE: 요청의 rankLevel을 그대로 반영해 자기 권한 상승
 			if (req.rankLevel() != null) {
 				user.changeRankLevel(req.rankLevel());
 			}
-			if (req.role() != null) {
-				user.changeRoleForLab(UserRole.valueOf(req.role().toUpperCase(Locale.ROOT)));
-			}
 		}
-		// 🟢 SECURE(토글 off): rankLevel, role은 읽지 않는다
+		// 🟢 SECURE(토글 off): rankLevel은 읽지 않는다
 		// === [VULN 4-5] END ===
 		profiles.save(profile);
 		audit.log(AuditEventType.PROFILE_UPDATE, AuditResult.SUCCESS, user.getId(), "APP_USER", user.getId(), "profile updated");

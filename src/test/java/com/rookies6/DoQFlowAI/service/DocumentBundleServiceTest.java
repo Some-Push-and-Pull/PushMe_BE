@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.DocumentVersion;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.DocumentNotFoundException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -49,7 +48,7 @@ class DocumentBundleServiceTest {
 		service = new DocumentBundleService(accessPolicy, versions, mock(AuditService.class),
 				mock(VulnToggle.class), uploadDir.toString());
 		me = AppUser.builder().email("me@example.com").passwordHash("FAKE-LAB-HASH")
-				.name("me").rankLevel(1).role(UserRole.USER).build();
+				.name("me").rankLevel(1).build();
 		ReflectionTestUtils.setField(me, "id", 1L);
 
 		write(uploadDir.resolve("10/1/a1.txt"), "first");

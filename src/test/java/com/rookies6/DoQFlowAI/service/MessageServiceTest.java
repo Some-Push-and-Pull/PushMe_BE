@@ -19,7 +19,6 @@ import com.rookies6.DoQFlowAI.dto.response.MessageListResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.Message;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -52,14 +51,14 @@ class MessageServiceTest {
 		audit = mock(AuditService.class);
 		vulnToggle = mock(VulnToggle.class);
 		service = new MessageService(messages, users, audit, vulnToggle);
-		alice = user(1L, "alice@example.com", UserRole.USER);
-		bob = user(2L, "bob@example.com", UserRole.USER);
-		carol = user(3L, "carol@example.com", UserRole.USER);
-		admin = user(9L, "admin@pushme.md", UserRole.ADMIN);
+		alice = user(1L, "alice@example.com", 1);
+		bob = user(2L, "bob@example.com", 1);
+		carol = user(3L, "carol@example.com", 1);
+		admin = user(9L, "admin@pushme.md", 3);
 	}
 
-	private AppUser user(long id, String email, UserRole role) {
-		AppUser u = AppUser.builder().email(email).passwordHash("x").name(email.substring(0, 3)).rankLevel(1).role(role).build();
+	private AppUser user(long id, String email, int rankLevel) {
+		AppUser u = AppUser.builder().email(email).passwordHash("x").name(email.substring(0, 3)).rankLevel(rankLevel).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		when(users.findByEmail(email)).thenReturn(Optional.of(u));
 		return u;

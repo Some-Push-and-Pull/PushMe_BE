@@ -19,7 +19,6 @@ import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.Poll;
 import com.rookies6.DoQFlowAI.entity.PollOption;
 import com.rookies6.DoQFlowAI.entity.PollVote;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
@@ -70,7 +69,7 @@ class PollServiceTest {
 	}
 
 	private AppUser user(long id, String email) {
-		AppUser u = AppUser.builder().email(email).passwordHash("x").name(email.substring(0, 3)).rankLevel(1).role(UserRole.USER).build();
+		AppUser u = AppUser.builder().email(email).passwordHash("x").name(email.substring(0, 3)).rankLevel(1).build();
 		ReflectionTestUtils.setField(u, "id", id);
 		return u;
 	}

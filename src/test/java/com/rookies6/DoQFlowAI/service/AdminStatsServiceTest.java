@@ -12,7 +12,6 @@ import static org.mockito.Mockito.when;
 import com.rookies6.DoQFlowAI.dto.response.AdminStatsResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.PasswordResetStatus;
-import com.rookies6.DoQFlowAI.entity.UserRole;
 import com.rookies6.DoQFlowAI.entity.UserStatus;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -36,14 +35,14 @@ class AdminStatsServiceTest {
 		service = new AdminStatsService(statsRepository, resetRequests, new AdminGuard(), mock(VulnToggle.class));
 	}
 
-	private static AppUser user(UserRole role, int rankLevel) {
+	private static AppUser user(int rankLevel) {
 		return AppUser.builder().email("u@example.com").passwordHash("x").name("이름")
-				.rankLevel(rankLevel).role(role).build();
+				.rankLevel(rankLevel).build();
 	}
 
 	@Test
 	void staffAndLeadAreForbidden() {
-		for (AppUser me : new AppUser[] {user(UserRole.USER, 1), user(UserRole.USER, 2)}) {
+		for (AppUser me : new AppUser[] {user(1), user(2)}) {
 			assertThatThrownBy(() -> service.stats(me))
 					.isInstanceOf(BusinessException.class)
 					.extracting(e -> ((BusinessException) e).getErrorCode())
@@ -54,12 +53,12 @@ class AdminStatsServiceTest {
 
 	@Test
 	void adminGetsAgreedFields() {
-		when(statsRepository.countUsers(UserRole.USER, UserStatus.WITHDRAWN)).thenReturn(12L);
+		when(statsRepository.countUsers(UserStatus.WITHDRAWN)).thenReturn(12L);
 		when(statsRepository.countDocuments()).thenReturn(34L);
 		when(statsRepository.countVersionsSince(any())).thenReturn(5L);
 		when(resetRequests.countByStatus(PasswordResetStatus.PENDING)).thenReturn(0L);
 
-		AdminStatsResponse stats = service.stats(user(UserRole.ADMIN, 1));
+		AdminStatsResponse stats = service.stats(user(3));
 
 		assertThat(stats).isEqualTo(new AdminStatsResponse(12, 34, 5, 0));
 	}
