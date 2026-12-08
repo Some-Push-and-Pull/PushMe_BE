@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.dto.request.DocumentCommentCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.DocumentCommentUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.DocumentCommentResponse;
 import com.rookies6.DoQFlowAI.dto.response.DocumentCommentResponse.MentionedUser;
 import com.rookies6.DoQFlowAI.dto.response.MentionCandidateResponse;
@@ -119,6 +120,33 @@ public class DocumentCommentService {
 				"documentId=" + documentId
 		);
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/**
+	 * 문서 댓글 수정 — 그 문서를 읽을 수 있고 작성자여야 한다. 권한 판정은 삭제와 같은 assertAuthorOrNotFound
+	 * (🟢 OFF: 작성자만, 아니면 404 / 🔴 [VULN 4-3] ON: 남의 댓글도 수정). 본문만 바꾸고 멘션은 그대로 둔다.
+	 */
+	@Transactional
+	public DocumentCommentResponse update(AppUser me, Long documentId, Long commentId, DocumentCommentUpdateRequest request) {
+		accessPolicy.readOrNotFound(me.getId(), documentId);
+		DocumentComment comment = comments.findByIdAndDocumentId(commentId, documentId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "댓글 없음: commentId=" + commentId));
+		assertAuthorOrNotFound(comment, me);
+
+		comment.update(request.body());
+
+		auditService.log(
+				AuditEventType.COMMENT_UPDATE,
+				AuditResult.SUCCESS,
+				me.getId(),
+				"DOCUMENT_COMMENT",
+				commentId,
+				"documentId=" + documentId
+		);
+		return DocumentCommentResponse.from(comment, me.getId(),
+				mentionsOf(List.of(comment)).getOrDefault(commentId, List.of()));
+	}
+	// === [FEAT crud] END ===
 
 	public List<MentionCandidateResponse> mentionCandidates(AppUser me, Long documentId, String q) {
 		Document document = accessPolicy.readOrNotFound(me.getId(), documentId);

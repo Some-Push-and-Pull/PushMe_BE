@@ -13,7 +13,11 @@ public record DocumentCommentResponse(
 		int authorRankLevel,
 		boolean mine,
 		List<MentionedUser> mentions,
-		Instant createdAt
+		Instant createdAt,
+		// === [FEAT crud] owner:P3 | START ===
+		// 수정한 적 없으면 null
+		Instant updatedAt
+		// === [FEAT crud] END ===
 ) {
 	public static DocumentCommentResponse from(DocumentComment comment, Long currentUserId, List<MentionedUser> mentions) {
 		AppUser author = comment.getAuthor();
@@ -25,7 +29,8 @@ public record DocumentCommentResponse(
 				author != null ? author.getRankLevel() : 0,
 				isMine,
 				mentions,
-				ApiTime.toInstant(comment.getCreatedAt())
+				ApiTime.toInstant(comment.getCreatedAt()),
+				ApiTime.toInstant(comment.getUpdatedAt())
 		);
 	}
 

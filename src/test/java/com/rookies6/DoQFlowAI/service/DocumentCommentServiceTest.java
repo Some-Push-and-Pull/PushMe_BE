@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.dto.request.DocumentCommentCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.DocumentCommentUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.DocumentCommentResponse;
 import com.rookies6.DoQFlowAI.dto.response.MentionCandidateResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
@@ -43,6 +44,7 @@ class DocumentCommentServiceTest {
 	private CommentMentionRepository mentions;
 	private DocumentPermissionRepository permissions;
 	private AccessPolicy accessPolicy;
+	private VulnToggle vulnToggle;
 	private DocumentCommentService service;
 	private AppUser owner;
 	private AppUser reader;
@@ -56,7 +58,7 @@ class DocumentCommentServiceTest {
 		permissions = mock(DocumentPermissionRepository.class);
 		accessPolicy = mock(AccessPolicy.class);
 		service = new DocumentCommentService(comments, mentions, mock(DocumentRepository.class), permissions,
-				accessPolicy, mock(AuditService.class), mock(VulnToggle.class));
+				accessPolicy, mock(AuditService.class), vulnToggle = mock(VulnToggle.class));
 
 		owner = user(1L, "owner", 2);
 		reader = user(2L, "reader", 1);
@@ -173,6 +175,56 @@ class DocumentCommentServiceTest {
 
 		verify(comments).delete(c);
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	private DocumentComment comment(long id, AppUser author) {
+		DocumentComment c = DocumentComment.builder().document(document).author(author).body("원래 댓글").build();
+		ReflectionTestUtils.setField(c, "id", id);
+		when(comments.findByIdAndDocumentId(id, 10L)).thenReturn(Optional.of(c));
+		return c;
+	}
+
+	@Test
+	void update_byAuthor_changesBodyAndSetsUpdatedAt() {
+		DocumentComment c = comment(5L, reader);
+		assertThat(c.getUpdatedAt()).isNull();
+
+		DocumentCommentResponse res = service.update(reader, 10L, 5L, new DocumentCommentUpdateRequest("고친 댓글"));
+
+		assertThat(c.getBody()).isEqualTo("고친 댓글");
+		assertThat(c.getUpdatedAt()).isNotNull();
+		assertThat(res.updatedAt()).isNotNull();
+		assertThat(res.mine()).isTrue();
+	}
+
+	@Test
+	void update_byOtherUser_404_andBodyUnchanged() {
+		DocumentComment c = comment(5L, owner);
+
+		assertError(() -> service.update(reader, 10L, 5L, new DocumentCommentUpdateRequest("남이 고침")),
+				ErrorCode.NOT_FOUND);
+		assertThat(c.getBody()).isEqualTo("원래 댓글");
+		assertThat(c.getUpdatedAt()).isNull();
+	}
+
+	@Test
+	void update_unreadableDocument_404() {
+		comment(5L, stranger);
+
+		assertThatThrownBy(() -> service.update(stranger, 10L, 5L, new DocumentCommentUpdateRequest("x")))
+				.isInstanceOf(DocumentNotFoundException.class);
+	}
+
+	@Test
+	void update_vuln43On_otherUserCanEdit() {
+		when(vulnToggle.on("4-3")).thenReturn(true);
+		DocumentComment c = comment(5L, owner);
+
+		service.update(reader, 10L, 5L, new DocumentCommentUpdateRequest("남이 고침"));
+
+		assertThat(c.getBody()).isEqualTo("남이 고침");
+	}
+	// === [FEAT crud] END ===
 
 	@Test
 	void mentionCandidates_excludesMeAndFiltersByName() {

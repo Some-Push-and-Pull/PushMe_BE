@@ -39,7 +39,7 @@ public class DocumentComment extends BaseTimeEntity {
 	private String body;
 
 	// === [FEAT crud] owner:P3 | START ===
-	/** 수정 시각 (V14). null이면 수정한 적 없음. 수정 메서드는 문서 댓글 수정 이슈에서 추가 */
+	/** 수정 시각 (V14). null이면 수정한 적 없음 */
 	private LocalDateTime updatedAt;
 	// === [FEAT crud] END ===
 
@@ -49,4 +49,12 @@ public class DocumentComment extends BaseTimeEntity {
 		this.author = author;
 		this.body = body;
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/** 본문 수정. 수정 시각을 현재로 남긴다. 멘션은 바꾸지 않는다. 값 검사는 요청 DTO가 한다 */
+	public void update(String body) {
+		this.body = body;
+		this.updatedAt = LocalDateTime.now();
+	}
+	// === [FEAT crud] END ===
 }
