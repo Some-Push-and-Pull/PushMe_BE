@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TeamManagementController {
 	private final TeamManagementService management;
-	@GetMapping("/management/documents")
+	@GetMapping("/ops/documents")   // [FEAT ops] owner:P3 /management → /ops
 	public ApiResponse<PageResponse<DocumentSummaryResponse>> list(@CurrentUser AppUser me,
 			@Valid @ModelAttribute DocumentListRequest request) {
 		return ApiResponse.ok(management.list(me, request));

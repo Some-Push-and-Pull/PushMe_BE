@@ -14,11 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 관리자 운영 콘솔 API — ADMIN 역할 전용
  *
- * <p>기존 팀장 화면 API(TeamManagementController의 /management/documents, 3-4 블록 안의 /admin/documents)와
- * 경로가 겹치지 않게 /admin/stats, /admin/users/**, /admin/reset-requests/**만 쓴다.
+ * <p>[FEAT ops] owner:P3 운영 관리 경로는 /ops로 통일했다 (PUSHME.md 2차 확장 3단계).
+ * /ops/stats, /ops/users/**, /ops/reset-requests/**, 팀장 문서 관리 /ops/documents.
+ * 3-4 ON 전용 /admin/documents(TeamManagementController)만 예전 경로로 남는다.
  */
 @RestController
-@RequestMapping("/admin")
+@RequestMapping("/ops")   // [FEAT ops] owner:P3 /admin → /ops
 @RequiredArgsConstructor
 public class AdminConsoleController {
 
