@@ -4,7 +4,6 @@ package com.rookies6.DoQFlowAI.controller;
 import com.rookies6.DoQFlowAI.dto.request.BoardPostCreateRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
 import com.rookies6.DoQFlowAI.dto.response.BoardPostDetailResponse;
-import com.rookies6.DoQFlowAI.dto.response.OpsContentItemResponse;
 import com.rookies6.DoQFlowAI.dto.response.PageResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.security.CurrentUser;
@@ -36,9 +35,9 @@ public class OpsContentController {
 
 	private final OpsContentService opsContentService;
 
-	/** 콘텐츠 목록 — 최신순, keyword는 제목 또는 본문 부분 일치 */
+	/** 콘텐츠 목록 — 최신순, keyword는 제목 또는 본문 부분 일치. 항목 필드는 type별로 다르다(OpsContentResponse) */
 	@GetMapping("/{type}")
-	public ApiResponse<PageResponse<OpsContentItemResponse>> list(@CurrentUser AppUser me,
+	public ApiResponse<PageResponse<?>> list(@CurrentUser AppUser me,
 			@PathVariable @Size(max = 30) String type,
 			@RequestParam(required = false) @Size(max = 50) String keyword,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
