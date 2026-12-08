@@ -255,4 +255,22 @@ class PollServiceTest {
 		verify(polls).delete(open);
 	}
 	// === [FEAT crud] END ===
+	// === [FEAT admin-content] owner:P3 | START ===
+
+	@Test
+	void admin_canCloseUpdateAndDeleteOthersPoll() {
+		AppUser admin = AppUser.builder().email("admin@example.com").passwordHash("x").name("adm").rankLevel(3).build();
+		ReflectionTestUtils.setField(admin, "id", 9L);
+
+		service.update(admin, 10L, new PollUpdateRequest("관리자 수정", null));
+		service.close(admin, 10L);
+		service.delete(admin, 10L);
+
+		assertThat(open.getTitle()).isEqualTo("관리자 수정");
+		assertThat(open.isClosedEarly()).isTrue();
+		verify(polls).delete(open);
+		verify(audit, org.mockito.Mockito.atLeastOnce()).log(eq(AuditEventType.ADMIN_CONTENT_OVERRIDE), any(), eq(9L),
+				eq("POLL"), eq(10L), eq("authorId=1"));
+	}
+	// === [FEAT admin-content] END ===
 }

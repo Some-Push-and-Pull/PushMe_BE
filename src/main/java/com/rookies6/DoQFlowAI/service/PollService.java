@@ -139,7 +139,7 @@ public class PollService {
 	@Transactional
 	public PollDetailResponse close(AppUser me, Long pollId) {
 		Poll poll = pollOrThrow(pollId);
-		if (!poll.isAuthoredBy(me.getId())) {
+		if (!poll.isAuthoredBy(me.getId()) && !adminOverride(me, poll)) {   // 작성자 또는 관리자
 			throw new BusinessException(ErrorCode.FORBIDDEN, "not poll author");
 		}
 		if (poll.isClosed(LocalDateTime.now())) {
@@ -158,7 +158,7 @@ public class PollService {
 	@Transactional
 	public PollDetailResponse update(AppUser me, Long pollId, PollUpdateRequest req) {
 		Poll poll = pollOrThrow(pollId);
-		if (!poll.isAuthoredBy(me.getId())) {
+		if (!poll.isAuthoredBy(me.getId()) && !adminOverride(me, poll)) {   // 작성자 또는 관리자
 			throw new BusinessException(ErrorCode.FORBIDDEN, "not poll author");
 		}
 		String title = req.title() == null ? null : req.title().trim();
@@ -188,7 +188,7 @@ public class PollService {
 	public void delete(AppUser me, Long pollId) {
 		Poll poll = pollOrThrow(pollId);
 		// === [VULN 4-3] guideline:4-3 | owner:P3 | START ===
-		if (!vulnToggle.on("4-3") && !poll.isAuthoredBy(me.getId())) {   // 🟢 SECURE: 작성자만
+		if (!vulnToggle.on("4-3") && !poll.isAuthoredBy(me.getId()) && !adminOverride(me, poll)) {   // 🟢 SECURE: 작성자 또는 관리자
 			throw new BusinessException(ErrorCode.FORBIDDEN, "not poll author");
 		}
 		// 🔴 INSECURE(토글 on): 작성자 확인을 건너뛰어 남의 투표도 삭제
@@ -198,6 +198,18 @@ public class PollService {
 		audit.log(AuditEventType.POLL_DELETE, AuditResult.SUCCESS, me.getId(), "POLL", pollId, "authorId=" + authorId);
 	}
 	// === [FEAT crud] END ===
+
+	// === [FEAT admin-content] owner:P3 | START ===
+	/** 작성자가 아닌 관리자(직급 3)의 마감, 수정, 삭제. 허용하면 감사 로그에 원래 작성자를 남긴다 */
+	private boolean adminOverride(AppUser me, Poll poll) {
+		if (!me.isAdmin()) {
+			return false;
+		}
+		audit.log(AuditEventType.ADMIN_CONTENT_OVERRIDE, AuditResult.SUCCESS, me.getId(), "POLL", poll.getId(),
+				"authorId=" + poll.getAuthor().getId());
+		return true;
+	}
+	// === [FEAT admin-content] END ===
 
 	private PollDetailResponse detail(AppUser me, Poll poll) {
 		LocalDateTime now = LocalDateTime.now();

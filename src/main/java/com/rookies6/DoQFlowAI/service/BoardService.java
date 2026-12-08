@@ -388,8 +388,8 @@ public class BoardService {
 		// === [VULN 4-3] guideline:4-3 | owner:P2 | START ===
 		if (vulnToggle.on("4-3")) {   // 🔴 INSECURE
 			return;
-		} else {                       // 🟢 SECURE
-			if (!isAuthor(author, actor.getId())) {
+		} else {                       // 🟢 SECURE: 작성자 또는 관리자
+			if (!isAuthor(author, actor.getId()) && !adminOverride(author, actor, logMessage)) {
 				throw new BusinessException(ErrorCode.NOT_FOUND, logMessage);
 			}
 		}
@@ -478,6 +478,22 @@ public class BoardService {
 				.map(AppUser::getId)
 				.orElse(null);
 	}
+
+	// === [FEAT admin-content] owner:P3 | START ===
+	/** 작성자가 아닌 관리자(직급 3)의 수정, 삭제. 허용하면 감사 로그에 원래 작성자를 남긴다 */
+	private boolean adminOverride(AppUser author, AppUser actor, String context) {
+		if (!actor.isAdmin()) {
+			return false;
+		}
+		// context 예: "게시글 삭제 권한 없음: postId=5, userId=9" → "게시글 삭제, authorId=1, postId=5, userId=9"
+		int colon = context.indexOf(':');
+		String action = (colon < 0 ? context : context.substring(0, colon)).replace(" 권한 없음", "");
+		String ids = colon < 0 ? "" : ", " + context.substring(colon + 1).trim();
+		auditService.log(AuditEventType.ADMIN_CONTENT_OVERRIDE, AuditResult.SUCCESS, actor.getId(), "BOARD", null,
+				action + ", authorId=" + (author != null ? author.getId() : null) + ids);
+		return true;
+	}
+	// === [FEAT admin-content] END ===
 
 	private boolean isAuthor(AppUser author, Long userId) {
 		return author != null && userId != null && userId.equals(author.getId());

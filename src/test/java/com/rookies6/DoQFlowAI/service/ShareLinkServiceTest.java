@@ -188,4 +188,20 @@ class ShareLinkServiceTest {
 
 		assertError(() -> service.view("token"), ErrorCode.NOT_FOUND);
 	}
+	// === [FEAT admin-content] owner:P3 | START ===
+
+	@Test
+	void revoke_byAdmin_marksRevoked() {
+		AppUser admin = AppUser.builder().email("admin@example.com").passwordHash("FAKE-LAB-HASH")
+				.name("admin").rankLevel(3).build();
+		ReflectionTestUtils.setField(admin, "id", 9L);
+		when(accessPolicy.readOrNotFound(9L, 10L)).thenReturn(document);
+		DocumentShareLink l = link(owner, LocalDateTime.now().plusDays(1), false);
+		when(links.findByIdAndDocumentId(7L, 10L)).thenReturn(Optional.of(l));
+
+		service.revoke(admin, 10L, 7L);
+
+		assertThat(l.isRevoked()).isTrue();
+	}
+	// === [FEAT admin-content] END ===
 }

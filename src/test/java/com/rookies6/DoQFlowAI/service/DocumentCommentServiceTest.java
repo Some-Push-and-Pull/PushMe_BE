@@ -204,4 +204,19 @@ class DocumentCommentServiceTest {
 	void mentionCandidates_queryOver20_400() {
 		assertError(() -> service.mentionCandidates(owner, 10L, "a".repeat(21)), ErrorCode.VALIDATION_ERROR);
 	}
+	// === [FEAT admin-content] owner:P3 | START ===
+
+	@Test
+	void admin_canDeleteOthersComment() {
+		AppUser admin = user(9L, "admin", 3);
+		when(accessPolicy.readOrNotFound(9L, 10L)).thenReturn(document);
+		DocumentComment c = DocumentComment.builder().document(document).author(reader).body("본문").build();
+		ReflectionTestUtils.setField(c, "id", 5L);
+		when(comments.findByIdAndDocumentId(5L, 10L)).thenReturn(Optional.of(c));
+
+		service.delete(admin, 10L, 5L);
+
+		verify(comments).delete(c);
+	}
+	// === [FEAT admin-content] END ===
 }
