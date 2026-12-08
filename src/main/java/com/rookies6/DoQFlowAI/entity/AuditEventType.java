@@ -58,6 +58,7 @@ public enum AuditEventType {
     USER_SUSPEND,
     USER_REACTIVATE,
     USER_PASSWORD_RESET_ISSUE,
+    OPS_CONTENT_DELETE,   // [FEAT cms] owner:P3 콘텐츠 관리 삭제 (detail에 type, 원래 작성자 id)
 
     /** 쪽지, 투표 — 페어 A (P1 본영) */
     MESSAGE_SEND,
