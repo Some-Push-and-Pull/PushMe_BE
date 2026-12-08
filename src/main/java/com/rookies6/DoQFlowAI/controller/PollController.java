@@ -2,6 +2,7 @@
 package com.rookies6.DoQFlowAI.controller;
 
 import com.rookies6.DoQFlowAI.dto.request.PollCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.PollUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.PollVoteRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
 import com.rookies6.DoQFlowAI.dto.response.PollDetailResponse;
@@ -16,7 +17,9 @@ import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -65,4 +68,20 @@ public class PollController {
 	public ApiResponse<PollDetailResponse> close(@CurrentUser AppUser me, @PathVariable @Positive Long pollId) {
 		return ApiResponse.ok(pollService.close(me, pollId), "투표를 마감했어요.");
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	/** 투표 수정 (작성자만, 마감 전에만) — 제목, 마감 시각 → 상세 */
+	@PatchMapping("/{pollId}")
+	public ApiResponse<PollDetailResponse> update(@CurrentUser AppUser me, @PathVariable @Positive Long pollId,
+			@Valid @RequestBody PollUpdateRequest request) {
+		return ApiResponse.ok(pollService.update(me, pollId, request), "투표를 수정했어요.");
+	}
+
+	/** 투표 삭제 (작성자만) */
+	@DeleteMapping("/{pollId}")
+	public ApiResponse<Void> delete(@CurrentUser AppUser me, @PathVariable @Positive Long pollId) {
+		pollService.delete(me, pollId);
+		return ApiResponse.ok("투표를 삭제했어요.");
+	}
+	// === [FEAT crud] END ===
 }

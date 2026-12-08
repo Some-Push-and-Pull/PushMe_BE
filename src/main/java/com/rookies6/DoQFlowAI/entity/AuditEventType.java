@@ -65,6 +65,8 @@ public enum AuditEventType {
     POLL_CREATE,
     POLL_VOTE,
     POLL_CLOSE,
+    POLL_UPDATE,   // [FEAT crud] owner:P3
+    POLL_DELETE,   // [FEAT crud] owner:P3
 
     /** 문서 댓글, 공유, 도구 — 페어 B (P2 예빈) */
     COMMENT_CREATE,

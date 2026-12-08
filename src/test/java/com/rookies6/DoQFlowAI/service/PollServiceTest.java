@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.dto.request.PollCreateRequest;
+import com.rookies6.DoQFlowAI.dto.request.PollUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.PollVoteRequest;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
@@ -186,4 +187,73 @@ class PollServiceTest {
 		verify(votes).save(saved.capture());
 		assertThat(saved.getValue().getWeight()).isEqualTo(100);
 	}
+
+	// === [FEAT crud] owner:P3 | START ===
+	private static Instant inHours(long hours) {
+		return Instant.now().plus(hours, ChronoUnit.HOURS);
+	}
+
+	@Test
+	void updateByAuthorChangesTitleAndDeadline() {
+		Instant newDeadline = inHours(48);
+		service.update(author, 10L, new PollUpdateRequest("  저녁 메뉴 ", newDeadline));
+		assertThat(open.getTitle()).isEqualTo("저녁 메뉴");
+		assertThat(open.getClosesAt()).isAfter(LocalDateTime.now().plusHours(47));
+		verify(audit).log(eq(AuditEventType.POLL_UPDATE), any(), eq(1L), eq("POLL"), eq(10L), any());
+	}
+
+	@Test
+	void updateByOtherUserIs403() {
+		assertThat(thrown(() -> service.update(voter, 10L, new PollUpdateRequest("남이 수정", null))).getErrorCode())
+				.isEqualTo(ErrorCode.FORBIDDEN);
+		assertThat(open.getTitle()).isEqualTo("제목");
+	}
+
+	@Test
+	void updateClosedPollIs409() {
+		assertThat(thrown(() -> service.update(author, 20L, new PollUpdateRequest(null, inHours(24)))).getErrorCode())
+				.isEqualTo(ErrorCode.POLL_CLOSED);
+	}
+
+	@Test
+	void updateRejectsPastDeadlineBlankTitleAndEmptyRequest() {
+		assertThat(thrown(() -> service.update(author, 10L, new PollUpdateRequest(null, inHours(-1)))).getErrorCode())
+				.isEqualTo(ErrorCode.VALIDATION_ERROR);
+		assertThat(thrown(() -> service.update(author, 10L, new PollUpdateRequest("   ", null))).getErrorCode())
+				.isEqualTo(ErrorCode.VALIDATION_ERROR);
+		assertThat(thrown(() -> service.update(author, 10L, new PollUpdateRequest(null, null))).getErrorCode())
+				.isEqualTo(ErrorCode.VALIDATION_ERROR);
+	}
+
+	@Test
+	void vuln81OnReopensClosedPollByNewDeadline() {
+		when(vulnToggle.on("8-1")).thenReturn(true);
+		open.closeNow();   // 작성자가 일찍 마감한 투표
+		service.update(author, 10L, new PollUpdateRequest(null, inHours(24)));
+		assertThat(open.isClosed(LocalDateTime.now())).isFalse();
+
+		service.update(author, 20L, new PollUpdateRequest(null, inHours(24)));   // 마감 시각이 지난 투표
+		assertThat(closed.isClosed(LocalDateTime.now())).isFalse();
+	}
+
+	@Test
+	void deleteByAuthorDeletesPoll() {
+		service.delete(author, 10L);
+		verify(polls).delete(open);
+		verify(audit).log(eq(AuditEventType.POLL_DELETE), any(), eq(1L), eq("POLL"), eq(10L), eq("authorId=1"));
+	}
+
+	@Test
+	void deleteByOtherUserIs403() {
+		assertThat(thrown(() -> service.delete(voter, 10L)).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
+		verify(polls, never()).delete(any(Poll.class));
+	}
+
+	@Test
+	void vuln43OnOtherUserCanDelete() {
+		when(vulnToggle.on("4-3")).thenReturn(true);
+		service.delete(voter, 10L);
+		verify(polls).delete(open);
+	}
+	// === [FEAT crud] END ===
 }
