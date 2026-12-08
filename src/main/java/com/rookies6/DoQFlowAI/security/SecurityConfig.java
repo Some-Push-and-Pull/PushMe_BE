@@ -52,10 +52,7 @@ public class SecurityConfig {
 			// 메일을 보내지 않는 관리자 승인 방식이라 lab과 AWS 모두 같은 동작이다
 			"/auth/reset-requests",
 			// === [FEAT account] END ===
-			// === [FEAT share] owner:P2 | START ===
-			// 공유 링크로 문서 보기(로그인 없이, 읽기만). 토큰 검증은 컨트롤러에서 한다
-			"/share/**"
-			// === [FEAT share] END ===
+			// [FEAT share-login] owner:P3 공유 링크(/share/**)는 로그인 필수로 바뀌어 여기서 뺐다. 4-4 ON일 때만 아래 [VULN 4-4] 블록이 공개한다
 	};
 
 	private final JwtProvider jwtProvider;
@@ -127,6 +124,11 @@ public class SecurityConfig {
 						.requestMatchers(req -> vulnToggle.on("4-4")
 								&& (req.getRequestURI().equals(req.getContextPath() + "/board")
 										|| req.getRequestURI().startsWith(req.getContextPath() + "/board/"))).permitAll()
+						// === [VULN 4-4] END ===
+						// === [VULN 4-4] guideline:4-4 | owner:P3 | START ===
+						// 🔴 ON: 공유 링크(/share/**)를 로그인 없이 공개 / 🟢 OFF: 매처가 false라 로그인한 활성 계정만
+						.requestMatchers(req -> vulnToggle.on("4-4")
+								&& req.getRequestURI().startsWith(req.getContextPath() + "/share/")).permitAll()
 						// === [VULN 4-4] END ===
 						// === [VULN 1-5] guideline:1-5 | owner:LEAD | START ===
 						// 🔴 ON: /auth/go 리다이렉트를 인증 없이 공개 (피싱 링크) / 🟢 OFF: 매처가 false라 인증 필요(컨트롤러는 404)
