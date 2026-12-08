@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,6 +16,7 @@ import com.rookies6.DoQFlowAI.dto.request.ShareLinkCreateRequest;
 import com.rookies6.DoQFlowAI.dto.response.ShareLinkCreateResponse;
 import com.rookies6.DoQFlowAI.dto.response.SharedDocumentResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
+import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.Document;
 import com.rookies6.DoQFlowAI.entity.DocumentShareLink;
 import com.rookies6.DoQFlowAI.entity.DocumentVersion;
@@ -43,6 +46,8 @@ class ShareLinkServiceTest {
 	private DocumentShareLinkRepository links;
 	private DocumentVersionRepository versions;
 	private AccessPolicy accessPolicy;
+	private AuditService audit;
+	private VulnToggle vulnToggle;
 	private ShareLinkService service;
 	private AppUser owner;
 	private AppUser reader;
@@ -55,7 +60,7 @@ class ShareLinkServiceTest {
 		versions = mock(DocumentVersionRepository.class);
 		accessPolicy = mock(AccessPolicy.class);
 		service = new ShareLinkService(links, mock(DocumentRepository.class), versions, accessPolicy,
-				mock(AuditService.class), mock(VulnToggle.class));
+				audit = mock(AuditService.class), vulnToggle = mock(VulnToggle.class));
 
 		owner = user(1L, "owner");
 		reader = user(2L, "reader");
@@ -160,12 +165,39 @@ class ShareLinkServiceTest {
 		when(links.findByTokenHash(anyString())).thenReturn(Optional.of(link(owner, LocalDateTime.now().plusDays(1), false)));
 		readyVersion(2, "본문");
 
-		SharedDocumentResponse result = service.view("some-token");
+		SharedDocumentResponse result = service.view(reader, "some-token");
 
 		assertThat(result.documentName()).isEqualTo("공유 문서");
 		assertThat(result.versionNo()).isEqualTo(2);
 		assertThat(result.content()).isEqualTo("본문");
 	}
+
+	// === [FEAT share-login] owner:P3 | START ===
+	@Test
+	void view_loggedIn_auditsViewer() {
+		DocumentShareLink l = link(owner, LocalDateTime.now().plusDays(1), false);
+		when(links.findByTokenHash(anyString())).thenReturn(Optional.of(l));
+		readyVersion(2, "본문");
+
+		service.view(reader, "some-token");
+
+		verify(audit).log(eq(AuditEventType.SHARE_LINK_ACCESS), any(), eq(2L), eq("SHARE_LINK"), eq(7L), anyString());
+	}
+
+	@Test
+	void view_vuln44On_anonymousOpensExpiredAndRevoked_auditViewerNull() {
+		when(vulnToggle.on("4-4")).thenReturn(true);
+		readyVersion(1, "본문");
+		when(links.findByTokenHash(anyString()))
+				.thenReturn(Optional.of(link(owner, LocalDateTime.now().minusMinutes(1), false)))
+				.thenReturn(Optional.of(link(owner, LocalDateTime.now().plusDays(1), true)));
+
+		assertThat(service.view(null, "expired").content()).isEqualTo("본문");
+		assertThat(service.view(null, "revoked").content()).isEqualTo("본문");
+		verify(audit, org.mockito.Mockito.times(2)).log(eq(AuditEventType.SHARE_LINK_ACCESS), any(), isNull(),
+				eq("SHARE_LINK"), eq(7L), anyString());
+	}
+	// === [FEAT share-login] END ===
 
 	@Test
 	void view_expiredRevokedOrUnknown_allSame404() {
@@ -175,10 +207,10 @@ class ShareLinkServiceTest {
 				.thenReturn(Optional.of(link(owner, LocalDateTime.now().plusDays(1), true)))
 				.thenReturn(Optional.empty());
 
-		assertError(() -> service.view("expired"), ErrorCode.NOT_FOUND);
-		assertError(() -> service.view("revoked"), ErrorCode.NOT_FOUND);
-		assertError(() -> service.view("unknown"), ErrorCode.NOT_FOUND);
-		assertError(() -> service.view("x".repeat(101)), ErrorCode.NOT_FOUND);
+		assertError(() -> service.view(reader, "expired"), ErrorCode.NOT_FOUND);   // 로그인해도 만료는 404
+		assertError(() -> service.view(reader, "revoked"), ErrorCode.NOT_FOUND);   // 로그인해도 회수는 404
+		assertError(() -> service.view(reader, "unknown"), ErrorCode.NOT_FOUND);
+		assertError(() -> service.view(reader, "x".repeat(101)), ErrorCode.NOT_FOUND);
 	}
 
 	@Test
@@ -186,6 +218,6 @@ class ShareLinkServiceTest {
 		when(links.findByTokenHash(anyString())).thenReturn(Optional.of(link(owner, LocalDateTime.now().plusDays(1), false)));
 		when(versions.findByDocumentIdOrderByVersionNo(10L)).thenReturn(List.of());
 
-		assertError(() -> service.view("token"), ErrorCode.NOT_FOUND);
+		assertError(() -> service.view(reader, "token"), ErrorCode.NOT_FOUND);
 	}
 }

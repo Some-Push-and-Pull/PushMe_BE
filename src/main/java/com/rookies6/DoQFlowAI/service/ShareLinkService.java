@@ -105,7 +105,8 @@ public class ShareLinkService {
 		);
 	}
 
-	public SharedDocumentResponse view(String token) {
+	/** 공유 링크 열람. viewerOrNull은 로그인한 열람자(4-4 ON 비로그인이면 null). 감사 로그에 열람자 id를 남긴다 */
+	public SharedDocumentResponse view(AppUser viewerOrNull, String token) {
 		if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
 			throw notFound();
 		}
@@ -121,7 +122,7 @@ public class ShareLinkService {
 		auditService.log(
 				AuditEventType.SHARE_LINK_ACCESS,
 				AuditResult.SUCCESS,
-				null,
+				viewerOrNull != null ? viewerOrNull.getId() : null,   // [FEAT share-login] owner:P3 누가 열었는지
 				"SHARE_LINK",
 				link.getId(),
 				"documentId=" + document.getId()
