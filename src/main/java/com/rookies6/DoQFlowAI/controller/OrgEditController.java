@@ -1,6 +1,8 @@
 // 소유: P2 승혁
 package com.rookies6.DoQFlowAI.controller;
 
+import com.rookies6.DoQFlowAI.dto.request.OrgMemberAssignRequest;
+import com.rookies6.DoQFlowAI.dto.request.OrgMemberUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.OrgUnitCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.OrgUnitUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
@@ -9,6 +11,7 @@ import com.rookies6.DoQFlowAI.security.CurrentUser;
 import com.rookies6.DoQFlowAI.service.OrgEditService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -49,5 +52,30 @@ public class OrgEditController {
 	public ApiResponse<Void> deleteUnit(@CurrentUser AppUser me, @PathVariable @Positive Long unitId) {
 		orgEditService.deleteUnit(me, unitId);
 		return ApiResponse.ok("조직을 삭제했어요.");
+	}
+
+	/** 구성원 배정 */
+	@PostMapping("/{unitId}/members")
+	@ResponseStatus(HttpStatus.CREATED)
+	public ApiResponse<Void> assign(@CurrentUser AppUser me, @PathVariable @Positive Long unitId,
+			@Valid @RequestBody OrgMemberAssignRequest request) {
+		orgEditService.assign(me, unitId, request);
+		return ApiResponse.ok("구성원을 배정했어요.");
+	}
+
+	/** 직책, 리더, 순서 */
+	@PatchMapping("/{unitId}/members/{uuid}")
+	public ApiResponse<Void> updateMember(@CurrentUser AppUser me, @PathVariable @Positive Long unitId,
+			@PathVariable @Size(max = 36) String uuid, @Valid @RequestBody OrgMemberUpdateRequest request) {
+		orgEditService.updateMember(me, unitId, uuid, request);
+		return ApiResponse.ok("구성원을 저장했어요.");
+	}
+
+	/** 배정 해제 */
+	@DeleteMapping("/{unitId}/members/{uuid}")
+	public ApiResponse<Void> unassign(@CurrentUser AppUser me, @PathVariable @Positive Long unitId,
+			@PathVariable @Size(max = 36) String uuid) {
+		orgEditService.unassign(me, unitId, uuid);
+		return ApiResponse.ok("배정을 해제했어요.");
 	}
 }

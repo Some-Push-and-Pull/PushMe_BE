@@ -3,6 +3,7 @@ package com.rookies6.DoQFlowAI.repository;
 
 import com.rookies6.DoQFlowAI.entity.OrgMember;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -21,4 +22,8 @@ public interface OrgMemberRepository extends JpaRepository<OrgMember, Long> {
 	List<OrgMember> findAllByUserIdWithUnit(@Param("userId") Long userId);
 
 	boolean existsByUnitId(Long unitId);
+
+	boolean existsByUnitIdAndUserId(Long unitId, Long userId);
+
+	Optional<OrgMember> findByUnitIdAndUserId(Long unitId, Long userId);
 }

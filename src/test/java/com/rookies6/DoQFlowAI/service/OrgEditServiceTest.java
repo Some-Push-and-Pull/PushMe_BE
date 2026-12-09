@@ -9,12 +9,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.rookies6.DoQFlowAI.dto.request.OrgMemberAssignRequest;
+import com.rookies6.DoQFlowAI.dto.request.OrgMemberUpdateRequest;
 import com.rookies6.DoQFlowAI.dto.request.OrgUnitCreateRequest;
 import com.rookies6.DoQFlowAI.dto.request.OrgUnitUpdateRequest;
 import com.rookies6.DoQFlowAI.entity.AppUser;
+import com.rookies6.DoQFlowAI.entity.OrgMember;
 import com.rookies6.DoQFlowAI.entity.OrgUnit;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.OrgMemberRepository;
 import com.rookies6.DoQFlowAI.repository.OrgUnitRepository;
 import java.util.Optional;
@@ -23,11 +27,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** 조직도 편집 < 명세 v2.19 4.4 > — 관리자만, 팀장과 사원은 403 */
+/** 조직도 편집 < 명세 v2.19 4.4 > — 조직과 구성원. 관리자만, 팀장과 사원은 403 */
 class OrgEditServiceTest {
 
 	private OrgUnitRepository units;
 	private OrgMemberRepository members;
+	private AppUserRepository users;
 	private OrgEditService service;
 	private AppUser admin;
 	private AppUser leader;
@@ -39,7 +44,8 @@ class OrgEditServiceTest {
 	void setUp() {
 		units = mock(OrgUnitRepository.class);
 		members = mock(OrgMemberRepository.class);
-		service = new OrgEditService(units, members, new AdminGuard());
+		users = mock(AppUserRepository.class);
+		service = new OrgEditService(units, members, users, new AdminGuard());
 		admin = user(1L, 3);
 		leader = user(2L, 2);
 		staff = user(3L, 1);
@@ -121,5 +127,66 @@ class OrgEditServiceTest {
 		when(members.existsByUnitId(11L)).thenReturn(false);
 		service.deleteUnit(admin, 11L);
 		verify(units).delete(team);
+	}
+
+	@Test
+	void memberApis_nonAdmin_403() {
+		assertError(() -> service.assign(staff, 11L, new OrgMemberAssignRequest("uuid-3", null, null, null)), ErrorCode.FORBIDDEN);
+		assertError(() -> service.updateMember(leader, 11L, "uuid-3", new OrgMemberUpdateRequest(null, false, 0)), ErrorCode.FORBIDDEN);
+		assertError(() -> service.unassign(staff, 11L, "uuid-3"), ErrorCode.FORBIDDEN);
+		verify(members, never()).save(any());
+	}
+
+	@Test
+	void assign_activeUser_savedWithDefaults() {
+		when(users.findByPublicId("uuid-3")).thenReturn(Optional.of(staff));
+
+		service.assign(admin, 11L, new OrgMemberAssignRequest("uuid-3", " ", null, null));
+
+		org.mockito.ArgumentCaptor<OrgMember> saved = org.mockito.ArgumentCaptor.forClass(OrgMember.class);
+		verify(members).save(saved.capture());
+		assertThat(saved.getValue().getUnit()).isSameAs(team);
+		assertThat(saved.getValue().getUser()).isSameAs(staff);
+		assertThat(saved.getValue().getPositionTitle()).isNull();
+		assertThat(saved.getValue().isLeader()).isFalse();
+		assertThat(saved.getValue().getSortOrder()).isZero();
+	}
+
+	@Test
+	void assign_missingOrInactiveUser_404_duplicate_400() {
+		AppUser suspended = user(4L, 1);
+		suspended.suspend();
+		when(users.findByPublicId("nope")).thenReturn(Optional.empty());
+		when(users.findByPublicId("uuid-4")).thenReturn(Optional.of(suspended));
+		when(users.findByPublicId("uuid-3")).thenReturn(Optional.of(staff));
+		when(members.existsByUnitIdAndUserId(11L, 3L)).thenReturn(true);
+
+		assertError(() -> service.assign(admin, 11L, new OrgMemberAssignRequest("nope", null, null, null)), ErrorCode.NOT_FOUND);
+		assertError(() -> service.assign(admin, 11L, new OrgMemberAssignRequest("uuid-4", null, null, null)), ErrorCode.NOT_FOUND);
+		assertError(() -> service.assign(admin, 11L, new OrgMemberAssignRequest("uuid-3", null, null, null)), ErrorCode.VALIDATION_ERROR);
+	}
+
+	@Test
+	void updateAndUnassign_member() {
+		OrgMember m = OrgMember.builder().unit(team).user(staff).positionTitle(null).leader(false).sortOrder(0).build();
+		when(users.findByPublicId("uuid-3")).thenReturn(Optional.of(staff));
+		when(members.findByUnitIdAndUserId(11L, 3L)).thenReturn(Optional.of(m));
+
+		service.updateMember(admin, 11L, "uuid-3", new OrgMemberUpdateRequest("파트장", true, 2));
+		assertThat(m.getPositionTitle()).isEqualTo("파트장");
+		assertThat(m.isLeader()).isTrue();
+		assertThat(m.getSortOrder()).isEqualTo(2);
+
+		service.unassign(admin, 11L, "uuid-3");
+		verify(members).delete(m);
+	}
+
+	@Test
+	void updateMember_notAssigned_404() {
+		when(users.findByPublicId("uuid-3")).thenReturn(Optional.of(staff));
+		when(members.findByUnitIdAndUserId(10L, 3L)).thenReturn(Optional.empty());
+
+		assertError(() -> service.updateMember(admin, 10L, "uuid-3", new OrgMemberUpdateRequest(null, false, 0)), ErrorCode.NOT_FOUND);
+		assertError(() -> service.unassign(admin, 10L, "uuid-3"), ErrorCode.NOT_FOUND);
 	}
 }
