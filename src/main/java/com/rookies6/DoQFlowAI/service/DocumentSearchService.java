@@ -48,7 +48,7 @@ public class DocumentSearchService {
 		Page<Document> found;
 		// === [VULN 1-2] guideline:1-2 | owner:P2 | START ===
 		if (vulnToggle.on("1-2")) {   // 🔴 INSECURE
-			found = nativeQuery.searchUnsafe(me.getId(), query, pageable);
+			found = nativeQuery.searchUnsafe(me.getId(), query, pageable, searchAllDocuments(scope), userSort(pageable));
 		} else {                       // 🟢 SECURE
 			String pattern = "%" + escapeLike(query.toLowerCase(Locale.ROOT)) + "%";
 			found = searchAllDocuments(scope)
@@ -88,6 +88,18 @@ public class DocumentSearchService {
 			return "all".equalsIgnoreCase(scope);
 		} else {                       // 🟢 SECURE
 			return false;
+		}
+		// === [VULN 1-3] END ===
+	}
+
+	private Sort userSort(Pageable pageable) {
+		// === [VULN 1-3] guideline:1-3 | owner:P2 | START ===
+		if (vulnToggle.on("1-3")) {   // 🔴 INSECURE
+			// 1-2 네이티브 쿼리에도 사용자가 보낸 정렬을 그대로 넘긴다
+			return pageable.getSort();
+		} else {                       // 🟢 SECURE
+			// 1-2 단독 ON은 기존처럼 고정 정렬
+			return Sort.unsorted();
 		}
 		// === [VULN 1-3] END ===
 	}
