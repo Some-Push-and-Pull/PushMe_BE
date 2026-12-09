@@ -76,7 +76,8 @@ public class MessageService {
 
 	/**
 	 * < API 46 > 보내기 — 받는 사람은 receiverUuid(조직도 선택) 또는 receiverEmail(정확 일치) 중 하나 (명세 v2.19 4.6).
-	 * 없는 사람, 탈퇴와 정지, 관리자, 자기 자신은 모두 같은 400(계정 존재 여부를 드러내지 않음)
+	 * 없는 사람, 탈퇴와 정지, 관리자, 자기 자신은 모두 같은 400(계정 존재 여부를 드러내지 않음).
+	 * 받는 사람 실패도 감사 로그에 남긴다. detail에는 방식만 적고 이메일 원문은 넣지 않는다
 	 */
 	@Transactional
 	public Map<String, Long> send(AppUser me, MessageSendRequest req) {
@@ -90,7 +91,12 @@ public class MessageService {
 				: users.findByEmail(req.receiverEmail().trim());
 		AppUser receiver = found
 				.filter(u -> u.isActive() && !u.isAdmin() && !u.getId().equals(me.getId()))
-				.orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_ERROR, "message receiver not allowed"));
+				.orElse(null);
+		if (receiver == null) {
+			audit.log(AuditEventType.MESSAGE_SEND, AuditResult.FAILURE, me.getId(), "MESSAGE", null,
+					byUuid ? "receiver not allowed: uuid" : "receiver not allowed: email");
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "message receiver not allowed");
+		}
 		Message saved = messages.save(Message.of(me, receiver, body));   // IDENTITY 라 save 시점에 id 가 생김 (flush 호출 없음)
 		audit.log(AuditEventType.MESSAGE_SEND, AuditResult.SUCCESS, me.getId(), "MESSAGE", saved.getId(), "sent");
 		return Map.of("messageId", saved.getId());

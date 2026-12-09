@@ -17,6 +17,7 @@ import com.rookies6.DoQFlowAI.dto.response.MessageItemResponse;
 import com.rookies6.DoQFlowAI.dto.response.MessageListResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
+import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.entity.Message;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -118,6 +119,20 @@ class MessageServiceTest {
 					.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
 		}
 		verify(messages, never()).save(any());
+	}
+
+	@Test
+	void sendFailure_auditsMethodOnly_withoutEmail() {
+		when(users.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+		when(users.findByPublicId("nope")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.send(alice, new MessageSendRequest("nobody@example.com", null, "hi")))
+				.isInstanceOf(BusinessException.class);
+		assertThatThrownBy(() -> service.send(alice, new MessageSendRequest(null, "nope", "hi")))
+				.isInstanceOf(BusinessException.class);
+
+		verify(audit).log(AuditEventType.MESSAGE_SEND, AuditResult.FAILURE, 1L, "MESSAGE", null, "receiver not allowed: email");
+		verify(audit).log(AuditEventType.MESSAGE_SEND, AuditResult.FAILURE, 1L, "MESSAGE", null, "receiver not allowed: uuid");
 	}
 
 	@Test
