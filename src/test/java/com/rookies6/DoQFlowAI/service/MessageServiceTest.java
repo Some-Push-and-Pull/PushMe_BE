@@ -4,7 +4,6 @@ package com.rookies6.DoQFlowAI.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -165,7 +164,11 @@ class MessageServiceTest {
 		assertThat(result).isInstanceOf(MessageDebugResponse.class);
 		assertThat(((MessageDebugResponse) result).senderEmail()).isEqualTo("alice@example.com");
 		assertThat(((MessageDebugResponse) result).senderUserId()).isEqualTo(1L);
-		verify(messages, never()).countByReceiverIdAndDeletedByReceiverFalseAndReadAtIsNull(anyLong());
+		MessageDebugResponse debug = (MessageDebugResponse) result;
+		assertThat(debug.box()).isEqualTo("inbox");
+		assertThat(debug.peerName()).isEqualTo("ali");
+		assertThat(debug.peerRankLevel()).isEqualTo(1);
+		assertThat(debug.unreadCount()).isEqualTo(0L);
 	}
 	// === [FEAT admin-content] owner:P3 | START ===
 

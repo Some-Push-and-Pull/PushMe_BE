@@ -63,7 +63,9 @@ public class MessageService {
 		m.markReadBy(me.getId());
 		// === [VULN 5-2] guideline:5-2 | owner:P4 | START ===
 		if (vulnToggle.on("5-2")) {   // 🔴 INSECURE: 보낸 사람 이메일과 내부 userId 노출
-			return MessageDebugResponse.of(m);
+			boolean received = m.isReceivedBy(me.getId());
+			return MessageDebugResponse.ofDetail(m, received ? "inbox" : "sent",
+					received ? m.getSender() : m.getReceiver(), unreadCount(me));
 		}
 		// === [VULN 5-2] END ===
 		boolean inbox = m.isReceivedBy(me.getId());
@@ -106,7 +108,7 @@ public class MessageService {
 	private Object view(Message m, boolean inbox) {
 		// === [VULN 5-2] guideline:5-2 | owner:P4 | START ===
 		if (vulnToggle.on("5-2")) {   // 🔴 INSECURE
-			return MessageDebugResponse.of(m);
+			return MessageDebugResponse.ofItem(m, inbox ? m.getSender() : m.getReceiver());
 		}
 		return MessageItemResponse.of(m, inbox ? m.getSender() : m.getReceiver());   // 🟢 SECURE
 		// === [VULN 5-2] END ===
