@@ -118,7 +118,7 @@ class OrgEditServiceTest {
 
 	@Test
 	void deleteUnit_notEmpty_400_emptyDeleted() {
-		when(units.existsByParentId(10L)).thenReturn(true);
+		when(units.existsChildOf(10L)).thenReturn(true);
 		assertError(() -> service.deleteUnit(admin, 10L), ErrorCode.VALIDATION_ERROR);
 
 		when(members.existsByUnitId(11L)).thenReturn(true);

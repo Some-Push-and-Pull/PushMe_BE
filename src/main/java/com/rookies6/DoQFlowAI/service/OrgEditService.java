@@ -61,7 +61,7 @@ public class OrgEditService {
 	public void deleteUnit(AppUser me, Long unitId) {
 		adminGuard.requireAdmin(me);
 		OrgUnit unit = unitOrThrow(unitId);
-		if (units.existsByParentId(unitId) || members.existsByUnitId(unitId)) {
+		if (units.existsChildOf(unitId) || members.existsByUnitId(unitId)) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "org unit not empty: " + unitId);
 		}
 		units.delete(unit);
