@@ -17,6 +17,7 @@ import com.rookies6.DoQFlowAI.dto.response.MessageItemResponse;
 import com.rookies6.DoQFlowAI.dto.response.MessageListResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.AuditEventType;
+import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.entity.Message;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
@@ -77,7 +78,7 @@ class MessageServiceTest {
 			ReflectionTestUtils.setField(m, "id", 10L);
 			return m;
 		});
-		Map<String, Long> result = service.send(alice, new MessageSendRequest("bob@example.com", "안녕"));
+		Map<String, Long> result = service.send(alice, new MessageSendRequest("bob@example.com", null, "안녕"));
 		assertThat(result).containsEntry("messageId", 10L);
 		verify(audit).log(eq(AuditEventType.MESSAGE_SEND), any(), eq(1L), eq("MESSAGE"), eq(10L), any());
 	}
@@ -87,11 +88,51 @@ class MessageServiceTest {
 		when(users.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
 		ReflectionTestUtils.setField(carol, "status", com.rookies6.DoQFlowAI.entity.UserStatus.WITHDRAWN);
 		for (String to : List.of("nobody@example.com", "admin@pushme.md", "alice@example.com", "carol@example.com")) {
-			assertThatThrownBy(() -> service.send(alice, new MessageSendRequest(to, "hi")))
+			assertThatThrownBy(() -> service.send(alice, new MessageSendRequest(to, null, "hi")))
 					.isInstanceOf(BusinessException.class)
 					.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
 		}
 		verify(messages, never()).save(any());
+	}
+
+	@Test
+	void sendByUuid_findsReceiverByPublicId() {
+		when(users.findByPublicId(bob.getPublicId())).thenReturn(Optional.of(bob));
+		when(messages.save(any(Message.class))).thenAnswer(inv -> {
+			Message m = inv.getArgument(0);
+			ReflectionTestUtils.setField(m, "id", 11L);
+			return m;
+		});
+
+		assertThat(service.send(alice, new MessageSendRequest(null, bob.getPublicId(), "안녕"))).containsEntry("messageId", 11L);
+		verify(users, never()).findByEmail("bob@example.com");
+	}
+
+	@Test
+	void sendByUuid_rejectsUnknownAdminSelfWithSameError() {
+		when(users.findByPublicId("nope")).thenReturn(Optional.empty());
+		when(users.findByPublicId(admin.getPublicId())).thenReturn(Optional.of(admin));
+		when(users.findByPublicId(alice.getPublicId())).thenReturn(Optional.of(alice));
+		for (String to : List.of("nope", admin.getPublicId(), alice.getPublicId())) {
+			assertThatThrownBy(() -> service.send(alice, new MessageSendRequest(null, to, "hi")))
+					.isInstanceOf(BusinessException.class)
+					.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
+		}
+		verify(messages, never()).save(any());
+	}
+
+	@Test
+	void sendFailure_auditsMethodOnly_withoutEmail() {
+		when(users.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+		when(users.findByPublicId("nope")).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.send(alice, new MessageSendRequest("nobody@example.com", null, "hi")))
+				.isInstanceOf(BusinessException.class);
+		assertThatThrownBy(() -> service.send(alice, new MessageSendRequest(null, "nope", "hi")))
+				.isInstanceOf(BusinessException.class);
+
+		verify(audit).log(AuditEventType.MESSAGE_SEND, AuditResult.FAILURE, 1L, "MESSAGE", null, "receiver not allowed: email");
+		verify(audit).log(AuditEventType.MESSAGE_SEND, AuditResult.FAILURE, 1L, "MESSAGE", null, "receiver not allowed: uuid");
 	}
 
 	@Test
