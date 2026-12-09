@@ -90,7 +90,7 @@ public class BoardService {
 		Page<BoardPost> posts;
 		// === [VULN 1-2] guideline:1-2 | owner:P2 | START ===
 		if (vulnToggle.on("1-2")) {   // 🔴 INSECURE
-			posts = nativeSearch.searchUnsafe(categoryRaw, keyword, pageable);
+			posts = nativeSearch.searchUnsafe(categoryRaw, keyword, pageable, userSort(pageable));
 		} else {                       // 🟢 SECURE
 			posts = postRepository.search(parseCategory(categoryRaw), normalizedKeyword, pageable);
 		}
@@ -380,6 +380,18 @@ public class BoardService {
 						"페이지 범위가 올바르지 않습니다: page=" + page + ", size=" + size);
 			}
 			return PageRequest.of(page, size, sort);
+		}
+		// === [VULN 1-3] END ===
+	}
+
+	private Sort userSort(Pageable pageable) {
+		// === [VULN 1-3] guideline:1-3 | owner:P2 | START ===
+		if (vulnToggle.on("1-3")) {   // 🔴 INSECURE
+			// 1-2 네이티브 쿼리에도 사용자가 보낸 정렬을 그대로 넘긴다
+			return pageable.getSort();
+		} else {                       // 🟢 SECURE
+			// 1-2 단독 ON은 기존처럼 고정 정렬
+			return Sort.unsorted();
 		}
 		// === [VULN 1-3] END ===
 	}
