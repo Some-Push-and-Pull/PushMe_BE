@@ -4,14 +4,18 @@ package com.rookies6.DoQFlowAI.service;
 import com.rookies6.DoQFlowAI.dto.response.OrgChartResponse;
 import com.rookies6.DoQFlowAI.dto.response.OrgPersonResponse;
 import com.rookies6.DoQFlowAI.dto.response.OrgUnitNodeResponse;
+import com.rookies6.DoQFlowAI.dto.response.UserCardResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.OrgMember;
 import com.rookies6.DoQFlowAI.entity.OrgUnit;
 import com.rookies6.DoQFlowAI.entity.UserProfile;
+import com.rookies6.DoQFlowAI.exception.BusinessException;
+import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.OrgMemberRepository;
 import com.rookies6.DoQFlowAI.repository.OrgUnitRepository;
 import com.rookies6.DoQFlowAI.repository.UserProfileRepository;
+import com.rookies6.DoQFlowAI.service.ProfileService.ProfileImage;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -37,6 +41,7 @@ public class OrgChartService {
 	private final OrgMemberRepository members;
 	private final AppUserRepository users;
 	private final UserProfileRepository profiles;
+	private final ProfileImageStorage storage;
 
 	/** GET /org-chart */
 	public OrgChartResponse chart(AppUser me) {
@@ -69,6 +74,37 @@ public class OrgChartService {
 					.toList();
 		}
 		return new OrgChartResponse(tree, unassigned);
+	}
+
+	/** GET /users/{uuid}/card. 없거나 비활성이면 같은 404 */
+	public UserCardResponse card(String uuid) {
+		AppUser u = activeUser(uuid);
+		OrgMember first = members.findAllByUserIdWithUnit(u.getId()).stream().findFirst().orElse(null);
+		String bio = profiles.findById(u.getId()).map(UserProfile::getBio).orElse(null);
+		return new UserCardResponse(u.getName(), u.getRankLevel(),
+				first == null ? null : first.getUnit().getName(),
+				first == null ? null : first.getPositionTitle(),
+				bio);
+	}
+
+	/** GET /users/{uuid}/image. 없거나 비활성이거나 이미지가 없으면 같은 404 */
+	public ProfileImage image(String uuid) {
+		AppUser u = activeUser(uuid);
+		UserProfile profile = profiles.findById(u.getId())
+				.filter(UserProfile::hasImage)
+				.filter(p -> storage.exists(p.getImageFilename()))
+				.orElseThrow(OrgChartService::notFound);
+		return new ProfileImage(storage.read(profile.getImageFilename()), profile.getImageContentType());
+	}
+
+	private AppUser activeUser(String uuid) {
+		return users.findByPublicId(uuid)
+				.filter(AppUser::isActive)
+				.orElseThrow(OrgChartService::notFound);
+	}
+
+	private static BusinessException notFound() {
+		return new BusinessException(ErrorCode.NOT_FOUND, "user card not found");
 	}
 
 	private List<OrgUnitNodeResponse> nodes(Long parentId, Map<Long, List<OrgUnit>> childrenByParent,

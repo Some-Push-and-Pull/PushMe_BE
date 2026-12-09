@@ -2,32 +2,38 @@
 package com.rookies6.DoQFlowAI.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.rookies6.DoQFlowAI.dto.response.OrgChartResponse;
 import com.rookies6.DoQFlowAI.dto.response.OrgPersonResponse;
 import com.rookies6.DoQFlowAI.dto.response.OrgUnitNodeResponse;
+import com.rookies6.DoQFlowAI.dto.response.UserCardResponse;
 import com.rookies6.DoQFlowAI.entity.AppUser;
 import com.rookies6.DoQFlowAI.entity.OrgMember;
 import com.rookies6.DoQFlowAI.entity.OrgUnit;
 import com.rookies6.DoQFlowAI.entity.UserProfile;
+import com.rookies6.DoQFlowAI.exception.BusinessException;
+import com.rookies6.DoQFlowAI.exception.ErrorCode;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.OrgMemberRepository;
 import com.rookies6.DoQFlowAI.repository.OrgUnitRepository;
 import com.rookies6.DoQFlowAI.repository.UserProfileRepository;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** 조직도 조회 < 명세 v2.19 4.4, 4.5 > — 관리자, 팀장, 사원 */
+/** 조직도 조회, 미니 카드, 이미지 < 명세 v2.19 4.4, 4.5 > — 관리자, 팀장, 사원 */
 class OrgChartServiceTest {
 
 	private OrgUnitRepository units;
 	private OrgMemberRepository members;
 	private AppUserRepository users;
 	private UserProfileRepository profiles;
+	private ProfileImageStorage storage;
 	private OrgChartService service;
 
 	private AppUser admin;
@@ -45,7 +51,8 @@ class OrgChartServiceTest {
 		members = mock(OrgMemberRepository.class);
 		users = mock(AppUserRepository.class);
 		profiles = mock(UserProfileRepository.class);
-		service = new OrgChartService(units, members, users, profiles);
+		storage = mock(ProfileImageStorage.class);
+		service = new OrgChartService(units, members, users, profiles, storage);
 		admin = user(1L, "홍서연", 3);
 		leader = user(2L, "팀장A", 2);
 		staff = user(3L, "사원A", 1);
@@ -122,5 +129,71 @@ class OrgChartServiceTest {
 		assertThat(service.chart(staff).unassigned()).isNull();
 		assertThat(service.chart(leader).unassigned()).isNull();
 		assertThat(service.chart(admin).unassigned()).extracting(OrgPersonResponse::name).containsExactly("미배정");
+	}
+
+	private static void assertNotFound(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+		assertThatThrownBy(call).isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND);
+	}
+
+	@Test
+	void card_showsFirstUnitAndBio_withoutEmail() {
+		when(users.findByPublicId("uuid-2")).thenReturn(Optional.of(leader));
+		when(members.findAllByUserIdWithUnit(2L)).thenReturn(List.of(member(team, leader, "팀장", true)));
+		when(profiles.findById(2L)).thenReturn(Optional.of(leaderProfile));
+
+		UserCardResponse card = service.card("uuid-2");
+
+		assertThat(card.name()).isEqualTo("팀장A");
+		assertThat(card.rankLevel()).isEqualTo(2);
+		assertThat(card.unitName()).isEqualTo("개발팀");
+		assertThat(card.positionTitle()).isEqualTo("팀장");
+		assertThat(card.bio()).isEqualTo("백엔드 팀장");
+		assertThat(UserCardResponse.class.getRecordComponents())
+				.extracting(c -> c.getName())
+				.containsExactly("name", "rankLevel", "unitName", "positionTitle", "bio");
+	}
+
+	@Test
+	void card_unassignedHasNullUnit() {
+		when(users.findByPublicId("uuid-5")).thenReturn(Optional.of(unassignedStaff));
+		when(members.findAllByUserIdWithUnit(5L)).thenReturn(List.of());
+		when(profiles.findById(5L)).thenReturn(Optional.empty());
+
+		UserCardResponse card = service.card("uuid-5");
+
+		assertThat(card.unitName()).isNull();
+		assertThat(card.positionTitle()).isNull();
+	}
+
+	@Test
+	void card_missingOrInactive_same404() {
+		when(users.findByPublicId("nope")).thenReturn(Optional.empty());
+		when(users.findByPublicId("uuid-4")).thenReturn(Optional.of(suspended));
+
+		assertNotFound(() -> service.card("nope"));
+		assertNotFound(() -> service.card("uuid-4"));
+	}
+
+	@Test
+	void image_noImageOrInactive_404() {
+		when(users.findByPublicId("uuid-3")).thenReturn(Optional.of(staff));
+		when(profiles.findById(3L)).thenReturn(Optional.empty());
+		when(users.findByPublicId("uuid-4")).thenReturn(Optional.of(suspended));
+
+		assertNotFound(() -> service.image("uuid-3"));
+		assertNotFound(() -> service.image("uuid-4"));
+	}
+
+	@Test
+	void image_returnsStoredBytesAndType() {
+		UserProfile p = leaderProfile;
+		when(users.findByPublicId("uuid-2")).thenReturn(Optional.of(leader));
+		when(profiles.findById(2L)).thenReturn(Optional.of(p));
+		when(storage.exists("a.png")).thenReturn(true);
+		when(storage.read("a.png")).thenReturn(new byte[] {1, 2});
+
+		assertThat(service.image("uuid-2").contentType()).isEqualTo("image/png");
+		assertThat(service.image("uuid-2").bytes()).containsExactly(1, 2);
 	}
 }
