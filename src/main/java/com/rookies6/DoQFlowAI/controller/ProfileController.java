@@ -51,12 +51,12 @@ public class ProfileController {
 		return ApiResponse.ok(profileService.uploadImage(me, file), "프로필 이미지를 바꿨어요.");
 	}
 
-	/** < API 31 > 프로필 이미지 — 저장된 Content-Type 그대로, nosniff */
+	/** < API 31 > 프로필 이미지 — 저장된 Content-Type 그대로(형식이 깨졌으면 octet-stream), nosniff */
 	@GetMapping("/image")
 	public ResponseEntity<byte[]> image(@CurrentUser AppUser me) {
 		ProfileImage image = profileService.image(me);
 		return ResponseEntity.ok()
-				.contentType(MediaType.parseMediaType(image.contentType()))
+				.contentType(StoredMediaType.of(image.contentType()))
 				.cacheControl(CacheControl.noStore())
 				.header("X-Content-Type-Options", "nosniff")
 				.body(image.bytes());
