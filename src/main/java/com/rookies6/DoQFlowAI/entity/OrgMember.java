@@ -51,4 +51,11 @@ public class OrgMember extends BaseTimeEntity {
 		this.leader = leader;
 		this.sortOrder = sortOrder;
 	}
+
+	/** 직책, 리더 여부, 순서를 한 번에 바꾼다 */
+	public void update(String positionTitle, boolean leader, int sortOrder) {
+		this.positionTitle = positionTitle;
+		this.leader = leader;
+		this.sortOrder = sortOrder;
+	}
 }
