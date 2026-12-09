@@ -19,4 +19,6 @@ public interface OrgMemberRepository extends JpaRepository<OrgMember, Long> {
 			 order by u.sortOrder asc, u.id asc, m.id asc
 			""")
 	List<OrgMember> findAllByUserIdWithUnit(@Param("userId") Long userId);
+
+	boolean existsByUnitId(Long unitId);
 }

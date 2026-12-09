@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface OrgUnitRepository extends JpaRepository<OrgUnit, Long> {
 
 	List<OrgUnit> findAllByOrderBySortOrderAscIdAsc();
+
+	boolean existsByParentId(Long parentId);
 }

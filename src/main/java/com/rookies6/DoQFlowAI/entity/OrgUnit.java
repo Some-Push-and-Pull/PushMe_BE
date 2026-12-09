@@ -49,6 +49,13 @@ public class OrgUnit extends BaseTimeEntity {
 		this.sortOrder = sortOrder;
 	}
 
+	/** 이름, 상위 조직, 순서를 한 번에 바꾼다. 상위가 null이면 최상위 */
+	public void update(String name, OrgUnit parent, int sortOrder) {
+		this.name = name;
+		this.parent = parent;
+		this.sortOrder = sortOrder;
+	}
+
 	public Long getParentId() {
 		return parent == null ? null : parent.getId();
 	}
