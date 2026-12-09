@@ -10,7 +10,6 @@ import com.rookies6.DoQFlowAI.service.OrgChartService;
 import com.rookies6.DoQFlowAI.service.ProfileService.ProfileImage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,12 +39,12 @@ public class OrgChartController {
 				.body(ApiResponse.ok(orgChartService.card(uuid)));
 	}
 
-	/** 저장된 Content-Type 그대로, nosniff와 no-store 직접 지정 */
+	/** 저장된 Content-Type 그대로(형식이 깨졌으면 octet-stream), nosniff와 no-store 직접 지정 */
 	@GetMapping("/users/{uuid}/image")
 	public ResponseEntity<byte[]> image(@PathVariable String uuid) {
 		ProfileImage image = orgChartService.image(uuid);
 		return ResponseEntity.ok()
-				.contentType(MediaType.parseMediaType(image.contentType()))
+				.contentType(StoredMediaType.of(image.contentType()))
 				.cacheControl(CacheControl.noStore())
 				.header("X-Content-Type-Options", "nosniff")
 				.body(image.bytes());
