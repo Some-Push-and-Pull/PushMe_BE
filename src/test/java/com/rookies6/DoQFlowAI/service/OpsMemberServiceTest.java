@@ -99,6 +99,8 @@ class OpsMemberServiceTest {
 		assertThat(row.email()).isEqualTo("abcd@pushme.md");
 		assertThat(row.phone()).isEqualTo("010-1234-5678");
 		assertThat(row.userId()).isEqualTo(1L);
+		assertThat(row.maskedEmail()).isEqualTo("ab***@pushme.md");
+		assertThat(row.maskedPhone()).isEqualTo("010-****-5678");
 	}
 
 	@Test
