@@ -4,6 +4,7 @@ package com.rookies6.DoQFlowAI.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -80,7 +81,7 @@ class DocumentSearchServiceTest {
 		verify(repository).searchAccessible(eq(1L), pattern.capture(), pageable.capture());
 		assertThat(pattern.getValue()).isEqualTo("%50!%!_off!!%");
 		assertThat(pageable.getValue().getSort().getOrderFor("name").getDirection()).isEqualTo(Sort.Direction.ASC);
-		verify(nativeQuery, never()).searchUnsafe(any(), any(), any());
+		verify(nativeQuery, never()).searchUnsafe(any(), any(), any(), anyBoolean(), any());
 	}
 
 	@Test
