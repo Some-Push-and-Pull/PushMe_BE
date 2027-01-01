@@ -122,7 +122,7 @@ class OpsContentServiceTest {
 
 		OpsContentResponse.Post item = (OpsContentResponse.Post) res.content().get(0);
 		assertThat(item.id()).isEqualTo(5L);
-		assertThat(item.category()).isEqualTo("NOTICE");
+		assertThat(item.category()).isEqualTo("notice");
 		assertThat(item.title()).isEqualTo("공지 제목");
 		assertThat(item.authorName()).isEqualTo("sta");
 		assertThat(item.commentCount()).isEqualTo(3L);
@@ -138,7 +138,7 @@ class OpsContentServiceTest {
 				(OpsContentResponse.BoardCommentItem) service.list(admin, "board-comments", "  욕설 ", 0, 20).content().get(0);
 
 		assertThat(item.postId()).isEqualTo(5L);
-		assertThat(item.category()).isEqualTo("NOTICE");
+		assertThat(item.category()).isEqualTo("notice");
 		assertThat(item.body()).hasSize(150);
 	}
 

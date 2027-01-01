@@ -18,11 +18,11 @@ public final class OpsContentResponse {
 	private OpsContentResponse() {
 	}
 
-	/** posts */
+	/** posts — category는 화면 주소(/board/{category})에 그대로 쓰므로 게시판 API와 같은 소문자 경로 값 */
 	public record Post(Long id, String category, String title, String authorName, Instant createdAt,
 			long commentCount) {
 		public static Post of(BoardPost p, long commentCount) {
-			return new Post(p.getId(), p.getCategory().name(), p.getTitle(), name(p.getAuthor()),
+			return new Post(p.getId(), p.getCategory().getPathValue(), p.getTitle(), name(p.getAuthor()),
 					ApiTime.toInstant(p.getCreatedAt()), commentCount);
 		}
 	}
@@ -32,7 +32,7 @@ public final class OpsContentResponse {
 			Instant createdAt) {
 		public static BoardCommentItem of(BoardComment c) {
 			BoardPost post = c.getPost();
-			return new BoardCommentItem(c.getId(), post.getId(), post.getCategory().name(), c.getBody(),
+			return new BoardCommentItem(c.getId(), post.getId(), post.getCategory().getPathValue(), c.getBody(),
 					name(c.getAuthor()), ApiTime.toInstant(c.getCreatedAt()));
 		}
 	}
