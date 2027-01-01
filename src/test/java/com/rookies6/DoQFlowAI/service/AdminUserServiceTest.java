@@ -113,6 +113,15 @@ class AdminUserServiceTest {
 	}
 
 	@Test
+	void suspendEndsAccessTokensAfterAuditLog() {
+		service.suspend(admin, staff.getPublicId());
+
+		InOrder order = inOrder(audit, users);
+		order.verify(audit).log(any(), any(), any(), any(), any(), any());
+		order.verify(users).bumpTokenVersion(staff.getPublicId());
+	}
+
+	@Test
 	void suspendOnlyFromActiveAndUnsuspendOnlyFromSuspended() {
 		assertThatThrownBy(() -> service.unsuspend(admin, staff.getPublicId()))
 				.extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);

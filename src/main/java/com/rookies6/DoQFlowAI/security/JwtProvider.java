@@ -1,6 +1,7 @@
 package com.rookies6.DoQFlowAI.security;
 
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +36,13 @@ public class JwtProvider {
 	/** 4-2 취약 분기 전용 만료 시간 (30일) */
 	private static final long LAB_ACCESS_EXPIRATION_MILLIS = Duration.ofDays(30).toMillis();
 
+	/** 토큰 버전 claim 이름 (4-2) */
+	private static final String VERSION_CLAIM = "ver";
+
+	/** 검증한 토큰의 내용. 버전이 없는 예전 토큰이면 version은 null */
+	public record AccessToken(String publicId, Integer version) {
+	}
+
 	private final SecretKey key;
 	private final long accessExpirationMillis;
 	private final VulnToggle vulnToggle;
@@ -56,8 +64,16 @@ public class JwtProvider {
 		this.vulnToggle = vulnToggle;
 	}
 
-	/** @param publicId app_user.public_id (UUID) */
+	/** 토큰 버전 0으로 발급한다. 버전이 오른 적 없는 계정에만 쓴다(통합 테스트) */
 	public String createAccessToken(String publicId) {
+		return createAccessToken(publicId, 0);
+	}
+
+	/**
+	 * @param publicId app_user.public_id (UUID)
+	 * @param tokenVersion app_user.token_version. DB 값이 오르면 이 토큰은 무효가 된다
+	 */
+	public String createAccessToken(String publicId, int tokenVersion) {
 		Instant now = Instant.now();
 
 		long expirationMillis;
@@ -73,6 +89,7 @@ public class JwtProvider {
 
 		return Jwts.builder()
 				.subject(publicId)
+				.claim(VERSION_CLAIM, tokenVersion)
 				.issuedAt(Date.from(now))
 				.expiration(Date.from(now.plusMillis(expirationMillis)))
 				.signWith(key)
@@ -88,11 +105,16 @@ public class JwtProvider {
 	 * @throws io.jsonwebtoken.JwtException 토큰이 유효하지 않을 때
 	 */
 	public String parsePublicId(String token) {
-		return Jwts.parser()
+		return parse(token).publicId();
+	}
+
+	/** parsePublicId와 같은 검증을 하고 토큰 버전까지 돌려준다 */
+	public AccessToken parse(String token) {
+		Claims claims = Jwts.parser()
 				.verifyWith(key)
 				.build()
 				.parseSignedClaims(token)
-				.getPayload()
-				.getSubject();
+				.getPayload();
+		return new AccessToken(claims.getSubject(), claims.get(VERSION_CLAIM, Integer.class));
 	}
 }

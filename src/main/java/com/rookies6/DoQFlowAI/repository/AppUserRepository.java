@@ -4,6 +4,9 @@ import com.rookies6.DoQFlowAI.entity.AppUser;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
  * 사용자(app_user) 리포지토리 — 담당 홍서연
@@ -29,6 +32,19 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 	// 토글 on 전용. 안전 분기는 findByEmail(정확 일치)만 사용
 	List<AppUser> findByEmailContainingOrderByEmailAsc(String keyword);
 	// === [VULN 3-3] END ===
+
+	/** 지금 유효한 Access Token 버전. 요청마다 토큰의 버전과 비교한다 (4-2) */
+	@Query("select u.tokenVersion from AppUser u where u.publicId = :publicId")
+	Optional<Integer> findTokenVersion(@Param("publicId") String publicId);
+
+	/**
+	 * 이미 발급된 Access Token을 모두 무효로 만든다 (4-2).
+	 * app_user 행을 잠그므로, 별도 트랜잭션인 감사 로그를 남긴 뒤에 부른다.
+	 * clearAutomatically를 붙이지 않는다. 붙이면 같은 트랜잭션에서 바꾼 다른 값이 버려진다.
+	 */
+	@Modifying
+	@Query("update AppUser u set u.tokenVersion = u.tokenVersion + 1 where u.publicId = :publicId")
+	int bumpTokenVersion(@Param("publicId") String publicId);
 
 	/** JWT subject로 사용자를 찾는다 */
 	Optional<AppUser> findByPublicId(String publicId);

@@ -1,6 +1,7 @@
 package com.rookies6.DoQFlowAI.security;
 
 import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
 import java.util.List;
@@ -56,6 +57,7 @@ public class SecurityConfig {
 	};
 
 	private final JwtProvider jwtProvider;
+	private final AppUserRepository users;
 	private final RestAuthenticationEntryPoint authenticationEntryPoint;
 	private final RestAccessDeniedHandler accessDeniedHandler;
 	private final List<String> allowedOrigins;
@@ -64,6 +66,7 @@ public class SecurityConfig {
 	// === [VULN 4-3] END ===
 
 	public SecurityConfig(JwtProvider jwtProvider,
+			AppUserRepository users,
 			RestAuthenticationEntryPoint authenticationEntryPoint,
 			RestAccessDeniedHandler accessDeniedHandler,
 			@Value("${app.cors.allowed-origins:}") String allowedOrigins,
@@ -72,6 +75,7 @@ public class SecurityConfig {
 			// === [VULN 4-3] END ===
 
 		this.jwtProvider = jwtProvider;
+		this.users = users;
 		this.authenticationEntryPoint = authenticationEntryPoint;
 		this.accessDeniedHandler = accessDeniedHandler;
 		this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
@@ -139,7 +143,7 @@ public class SecurityConfig {
 						// 필터 단계의 401·403도 컨트롤러와 같은 오류 봉투로 내린다
 						.authenticationEntryPoint(authenticationEntryPoint)
 						.accessDeniedHandler(accessDeniedHandler))
-				.addFilterBefore(new JwtAuthFilter(jwtProvider),
+				.addFilterBefore(new JwtAuthFilter(jwtProvider, users, vulnToggle),
 						UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();

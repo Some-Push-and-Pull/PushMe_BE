@@ -92,6 +92,12 @@ class PasswordServiceTest {
 	}
 
 	@Test
+	void changeEndsAccessTokensOnlyWhenToggleOff() {
+		service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
+		verify(users).bumpTokenVersion(user.getPublicId());
+	}
+
+	@Test
 	void revokesSessionsBeforeChangingReloadedUser() {
 		// revokeAllByUserId가 영속성 컨텍스트를 비우므로, 폐기 뒤에 사용자를 다시 읽어서 바꿔야 저장된다.
 		// flush는 쓰지 않는다(감사 로그 REQUIRES_NEW와 app_user 행 잠금이 엇갈려 Lock wait timeout)
