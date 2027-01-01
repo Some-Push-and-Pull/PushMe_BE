@@ -1,6 +1,7 @@
 package com.rookies6.DoQFlowAI.service;
 
 import com.rookies6.DoQFlowAI.dto.response.PermissionResponse;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.DocumentPermissionRepository;
 import com.rookies6.DoQFlowAI.security.AccessPolicy;
 import java.util.List;
@@ -29,6 +30,7 @@ public class PermissionService {
     private final DocumentPermissionRepository permissions;
     private final AppUserRepository users;
     private final AuditService audit;
+    private final VulnToggle vulnToggle;
 
     /**
      * 열람자 목록 < API 5.7 >
@@ -39,8 +41,9 @@ public class PermissionService {
     public List<PermissionResponse> list(Long userId, Long documentId) {
         accessPolicy.writeOrThrow(userId, documentId);
 
+        boolean exposeEmail = vulnToggle.on("3-3");   // 🔴 ON: 이메일 원문 / 🟢 OFF: 마스킹
         return permissions.findByDocumentIdWithUser(documentId).stream()
-                .map(PermissionResponse::of)
+                .map(permission -> PermissionResponse.of(permission, exposeEmail))
                 .toList();
     }
 

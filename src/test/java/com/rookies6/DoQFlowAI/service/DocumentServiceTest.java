@@ -100,7 +100,7 @@ class DocumentServiceTest {
 	}
 
 	@Test
-	@DisplayName("단건은 등록자 이메일과 버전 목록을 함께 내린다")
+	@DisplayName("단건은 가린 등록자 이메일과 버전 목록을 함께 내린다")
 	void detailIncludesUploaderEmailAndVersions() {
 		Document doc = document(7L, lead, "배포 가이드");
 		DocumentVersion v1 = DocumentVersion.builder().document(doc).versionNo(1).originalFilename("v1.pdf")
@@ -112,7 +112,7 @@ class DocumentServiceTest {
 
 		assertThat(response.owned()).isFalse();
 		assertThat(response.uploadedBy())
-				.isEqualTo(new DocumentDetailResponse.UploadedBy("팀장", "lead@example.com", 2));
+				.isEqualTo(new DocumentDetailResponse.UploadedBy("팀장", "le***@example.com", 2));
 		assertThat(response.versions()).extracting(DocumentDetailResponse.VersionItem::originalFilename)
 				.containsExactly("v1.pdf");
 	}
