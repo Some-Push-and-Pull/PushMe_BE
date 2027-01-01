@@ -38,6 +38,10 @@ public class AppUser extends BaseTimeEntity {
 	@Column(length = 60)
 	private String previousPasswordHash;
 
+	/** Access Token 버전 (4-2). 엔티티 저장으로 되돌아가지 않게 AppUserRepository.bumpTokenVersion으로만 올린다 */
+	@Column(nullable = false, updatable = false)
+	private int tokenVersion;
+
 	@Column(nullable = false, length = 50)
 	private String name;
 

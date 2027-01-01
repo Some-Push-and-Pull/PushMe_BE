@@ -112,6 +112,7 @@ public class PasswordResetService {
 		PasswordResetRequestResponse item = PasswordResetRequestResponse.of(handled);
 		audit.log(AuditEventType.PASSWORD_RESET_APPROVE, AuditResult.SUCCESS, me.getId(),
 				"PASSWORD_RESET_REQUEST", item.requestId(), "approved, temporary password issued, sessions revoked");
+		passwordService.endAccessTokens(users.findById(targetId).orElseThrow());
 		return PasswordResetDecisionResponse.of(item, temporary);
 	}
 

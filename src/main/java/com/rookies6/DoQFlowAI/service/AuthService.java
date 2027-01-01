@@ -177,7 +177,7 @@ public class AuthService {
 		// 토큰 재발급(refresh)도 여기를 지나므로, 탈퇴 또는 정지 뒤에는 새 토큰이 나가지 않는다
 		ensureActive(user);
 		// === [FEAT account] END ===
-		String accessToken = jwtProvider.createAccessToken(user.getPublicId());
+		String accessToken = createAccessToken(user);
 		String refreshToken = randomToken();
 
 		tokens.save(RefreshToken.builder()
@@ -204,6 +204,12 @@ public class AuthService {
 		}
 	}
 	// === [FEAT account] END ===
+
+	/** 버전은 엔티티가 아니라 DB에서 읽는다. 같은 트랜잭션에서 올렸으면 엔티티에는 예전 값이 남아 있다 */
+	private String createAccessToken(AppUser user) {
+		return jwtProvider.createAccessToken(user.getPublicId(),
+				users.findTokenVersion(user.getPublicId()).orElse(0));
+	}
 
 	/** 256비트 난수. 예측 가능한 값이면 남의 세션을 만들어낼 수 있다 */
 	private static String randomToken() {
@@ -248,7 +254,7 @@ public class AuthService {
 				throw new BusinessException(ErrorCode.UNAUTHORIZED, "expired refresh token");
 			}
 			AppUser user = token.getUser();
-			return TokenResponse.of(jwtProvider.createAccessToken(user.getPublicId()), req.refreshToken(), user);
+			return TokenResponse.of(createAccessToken(user), req.refreshToken(), user);
 		}
 		// 🟢 SECURE (원본 그대로)
 		if (token.isRevoked()) {
@@ -281,6 +287,17 @@ public class AuthService {
 		// 🟢 SECURE (원본 그대로)
 		tokens.findByTokenHash(sha256(req.refreshToken()))
 				.ifPresent(RefreshToken::revoke);
+		// === [VULN 4-2] END ===
+	}
+
+	/** 로그아웃한 사용자의 Access Token을 끊는다. Refresh 쿠키가 없어도 동작하게 토큰의 사용자로 찾는다 */
+	@Transactional
+	public void endAccessTokens(String publicId) {
+		// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+		// 🔴 INSECURE(토글 on): 끊지 않아 로그아웃 뒤에도 Access Token이 만료까지 통한다
+		if (!vulnToggle.on("4-2")) {   // 🟢 SECURE
+			users.bumpTokenVersion(publicId);
+		}
 		// === [VULN 4-2] END ===
 	}
 

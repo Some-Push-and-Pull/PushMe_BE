@@ -1,5 +1,7 @@
 package com.rookies6.DoQFlowAI.security;
 
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
+import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -7,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -38,6 +41,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 	private static final String BEARER = "Bearer ";
 
 	private final JwtProvider jwtProvider;
+	private final AppUserRepository users;
+	private final VulnToggle vulnToggle;
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request,
@@ -48,7 +53,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 		if (token != null) {
 			try {
-				String publicId = jwtProvider.parsePublicId(token);
+				JwtProvider.AccessToken accessToken = jwtProvider.parse(token);
+				String publicId = accessToken.publicId();
+				// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+				// 🔴 INSECURE(토글 on): 버전을 보지 않아 로그아웃 뒤에도 만료까지 토큰이 통한다
+				if (!vulnToggle.on("4-2")) {   // 🟢 SECURE: DB의 버전과 다르거나 버전이 없는 예전 토큰은 거절
+					Optional<Integer> current = users.findTokenVersion(publicId);
+					if (current.isEmpty() || !current.get().equals(accessToken.version())) {
+						throw new JwtException("stale token version");
+					}
+				}
+				// === [VULN 4-2] END ===
 				var authentication = new UsernamePasswordAuthenticationToken(
 						publicId, null, List.of());
 				SecurityContextHolder.getContext().setAuthentication(authentication);

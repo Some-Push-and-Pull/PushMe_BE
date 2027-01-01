@@ -35,7 +35,7 @@ public class PasswordService {
 	/**
 	 * 내 비밀번호 변경 < API 32 >
 	 * 현재 비밀번호를 확인하고, 바꾼 뒤에는 로그인 토큰(Refresh Token)을 전부 폐기한다.
-	 * 다른 기기에 남은 로그인도 함께 끊긴다. 이미 발급된 Access Token은 만료(15분)까지 남는다.
+	 * 다른 기기에 남은 로그인도 함께 끊긴다. 이미 발급된 Access Token도 끊는다.
 	 * 현재 비밀번호를 틀리면 로그인과 같은 횟수로 세고, 5번이면 15분 잠근다 (3-2).
 	 */
 	@Transactional
@@ -67,6 +67,7 @@ public class PasswordService {
 		reloaded.changePassword(newHash);   // 폐기 뒤 다시 읽은 엔티티를 바꾼다 (revokeAllSessions 설명 참고)
 		audit.log(AuditEventType.PASSWORD_CHANGE, AuditResult.SUCCESS,
 				userId, "APP_USER", userId, "password changed, sessions revoked");
+		endAccessTokens(reloaded);
 	}
 
 	/**
@@ -96,6 +97,20 @@ public class PasswordService {
 	@Transactional
 	public void revokeAllSessions(Long userId) {
 		tokens.revokeAllByUserId(userId);
+	}
+
+	/**
+	 * 이미 발급된 Access Token까지 끊는다 (4-2). 임시 비밀번호 발급과 정지에서도 쓴다.
+	 * <b>감사 로그를 남긴 뒤 마지막에 부른다.</b> app_user 행이 잠겨 감사 로그가 기다리게 된다.
+	 */
+	@Transactional
+	public void endAccessTokens(AppUser user) {
+		// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+		// 🔴 INSECURE(토글 on): Access Token이 만료까지 통한다
+		if (!vulnToggle.on("4-2")) {   // 🟢 SECURE
+			users.bumpTokenVersion(user.getPublicId());
+		}
+		// === [VULN 4-2] END ===
 	}
 
 	private AppUser load(Long userId) {

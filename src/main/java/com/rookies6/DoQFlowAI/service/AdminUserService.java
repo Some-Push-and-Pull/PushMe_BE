@@ -49,7 +49,7 @@ public class AdminUserService {
 		return PageResponse.of(adminUsers.search(status, rank, keyword, pageable), this::view);
 	}
 
-	/** < API 40 > 정지 — 정상 계정만. 그 사용자 로그인 토큰 전부 폐기 */
+	/** < API 40 > 정지 — 정상 계정만. 그 사용자 로그인 토큰 전부 폐기. 정지를 풀어도 예전 Access Token은 다시 통하지 않는다 */
 	@Transactional
 	public Object suspend(AppUser me, String userId) {
 		// === [VULN 4-3] guideline:4-3 | owner:P1 | START ===
@@ -67,6 +67,7 @@ public class AdminUserService {
 		AppUser reloaded = load(targetId);
 		reloaded.suspend();
 		audit.log(AuditEventType.USER_SUSPEND, AuditResult.SUCCESS, me.getId(), "APP_USER", targetId, "suspended, sessions revoked");
+		passwordService.endAccessTokens(reloaded);
 		return view(reloaded);
 	}
 
@@ -93,9 +94,11 @@ public class AdminUserService {
 		}
 		Long targetId = target.getId();
 		String temporary = passwordService.issueTemporaryPassword(targetId);
-		AdminUserResponse item = AdminUserResponse.of(load(targetId));
+		AppUser reloaded = load(targetId);
+		AdminUserResponse item = AdminUserResponse.of(reloaded);
 		audit.log(AuditEventType.USER_PASSWORD_RESET_ISSUE, AuditResult.SUCCESS, me.getId(), "APP_USER", targetId,
 				"temporary password issued, sessions revoked");
+		passwordService.endAccessTokens(reloaded);
 		return AdminUserPasswordResetResponse.of(item, temporary);
 	}
 

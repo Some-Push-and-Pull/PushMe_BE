@@ -113,11 +113,14 @@ public class AuthController {
 	}
 	// === [VULN 1-5] END ===
 
-	/** 로그아웃 — 쿠키의 Refresh Token을 폐기하고 쿠키를 지운다. 쿠키가 없어도 성공 (멱등) */
+	/** 로그아웃 — Access Token과 쿠키의 Refresh Token을 폐기하고 쿠키를 지운다. 쿠키가 없어도 성공 (멱등) */
 	@PostMapping("/logout")
 	public ApiResponse<Void> logout(
 			@CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
 			HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+		if (httpRequest.getUserPrincipal() != null) {
+			authService.endAccessTokens(httpRequest.getUserPrincipal().getName());   // getName()은 publicId
+		}
 		if (refreshToken != null && !refreshToken.isBlank()) {
 			authService.logout(new TokenRequest(refreshToken));
 		}
