@@ -75,6 +75,8 @@ public class AuthService {
 	 * 회원가입 < API 4.1 >
 	 *
 	 * <p>팀장 가입은 서버의 가입 키 검증을 먼저 통과해야 한다.
+	 *
+	 * @return 3-3 ON일 때만 uuid. OFF면 이미 있는 이메일과 구분되지 않게 항상 null
 	 */
 	@Transactional
 	public SignupResponse signup(SignupRequest req) {
@@ -86,7 +88,14 @@ public class AuthService {
 		}
 		// === [VULN 4-5] END ===
 		if (users.existsByEmail(req.email())) {
-			throw new EmailDuplicatedException("email=" + req.email());
+			// === [VULN 3-3] guideline:3-3 | owner:P2 | START ===
+			if (vulnToggle.on("3-3")) {   // 🔴 INSECURE: 409로 답해 가입 여부가 드러난다
+				throw new EmailDuplicatedException("email=" + req.email());
+			}
+			// 🟢 SECURE: 새 계정을 만들지 않고 가입 성공과 같은 응답을 한다. 응답 시간도 같게 해시를 한 번 만든다
+			passwordEncoder.encode(req.password());
+			return null;
+			// === [VULN 3-3] END ===
 		}
 
 		AppUser user = AppUser.builder()
@@ -96,7 +105,8 @@ public class AuthService {
 				.rankLevel(req.rankLevel())
 				.build();
 
-		return SignupResponse.of(users.save(user));
+		users.save(user);
+		return vulnToggle.on("3-3") ? SignupResponse.of(user) : null;   // 3-3: OFF면 uuid도 내보내지 않는다
 	}
 
 	/**
