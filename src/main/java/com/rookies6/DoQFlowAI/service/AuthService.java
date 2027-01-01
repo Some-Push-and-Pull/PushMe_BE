@@ -26,6 +26,7 @@ import java.util.HexFormat;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.MessageDigest;
@@ -116,8 +117,11 @@ public class AuthService {
 	 * 그 이메일이 가입돼 있는지 확인하는 수단이 된다.
 	 *
 	 * <p>감사 로그의 detail에는 마스킹한 이메일만 넣는다. 비밀번호는 넣지 않는다.
+	 *
+	 * <p><b>READ_COMMITTED여야 한다.</b> 기본(REPEATABLE READ)이면 예전 토큰을 지울 때 빈 자리까지 잠가,
+	 * 다른 사용자가 동시에 로그인하며 토큰을 넣을 때 교착 상태가 되어 500이 난다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public TokenResponse login(LoginRequest req) {
 		String masked = AuditService.maskEmail(req.email());
 
@@ -163,6 +167,13 @@ public class AuthService {
 		loginAttempt.recordSuccess(user);
 		audit.log(AuditEventType.LOGIN_SUCCESS, AuditResult.SUCCESS,
 				user.getId(), "APP_USER", user.getId(), "login: " + masked);
+		// === [VULN 4-2] guideline:4-2 | owner:P2 | START ===
+		// 🔴 INSECURE(토글 on): 예전 로그인을 끊지 않아 같은 계정으로 여러 곳에서 동시에 쓸 수 있다
+		if (!vulnToggle.on("4-2")) {   // 🟢 SECURE: 새로 로그인하면 예전 로그인의 Access, Refresh Token을 모두 끊는다
+			users.bumpTokenVersion(user.getPublicId());   // 감사 로그 뒤에 (행 잠금)
+			tokens.deleteAllByUserId(user.getId());
+		}
+		// === [VULN 4-2] END ===
 		return issueTokens(user);
 	}
 
