@@ -51,7 +51,8 @@ class PasswordResetServiceTest {
 		audit = mock(AuditService.class);
 		vulnToggle = mock(VulnToggle.class);          // 기본 false = 전부 OFF
 		encoder = new BCryptPasswordEncoder(4);
-		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit);
+		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit,
+				mock(LoginAttemptService.class));
 		service = new PasswordResetService(users, requests, passwordService, new AdminGuard(), audit, vulnToggle);
 
 		staff = user(1L, "staff@example.com", 1);

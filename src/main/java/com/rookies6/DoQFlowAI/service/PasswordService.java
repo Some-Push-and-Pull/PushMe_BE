@@ -28,17 +28,21 @@ public class PasswordService {
 	private final RefreshTokenRepository tokens;
 	private final PasswordEncoder passwordEncoder;
 	private final AuditService audit;
+	private final LoginAttemptService loginAttempt;
 
 	/**
 	 * 내 비밀번호 변경 < API 32 >
 	 * 현재 비밀번호를 확인하고, 바꾼 뒤에는 로그인 토큰(Refresh Token)을 전부 폐기한다.
 	 * 다른 기기에 남은 로그인도 함께 끊긴다. 이미 발급된 Access Token은 만료(15분)까지 남는다.
+	 * 현재 비밀번호를 틀리면 로그인과 같은 횟수로 세고, 5번이면 15분 잠근다 (3-2).
 	 */
 	@Transactional
 	public void change(Long userId, PasswordChangeRequest req) {
 		AppUser user = load(userId);
 
+		loginAttempt.checkLocked(user);
 		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
+			loginAttempt.recordFailure(userId);
 			audit.log(AuditEventType.PASSWORD_CHANGE, AuditResult.FAILURE,
 					user.getId(), "APP_USER", user.getId(), "current password mismatch");
 			throw new BusinessException(ErrorCode.CURRENT_PASSWORD_MISMATCH, "current password mismatch: userId=" + userId);
@@ -49,7 +53,9 @@ public class PasswordService {
 
 		String newHash = passwordEncoder.encode(req.newPassword());
 		revokeAllSessions(userId);
-		load(userId).changePassword(newHash);   // 폐기 뒤 다시 읽은 엔티티를 바꾼다 (revokeAllSessions 설명 참고)
+		AppUser reloaded = load(userId);
+		loginAttempt.recordSuccess(reloaded);
+		reloaded.changePassword(newHash);   // 폐기 뒤 다시 읽은 엔티티를 바꾼다 (revokeAllSessions 설명 참고)
 		audit.log(AuditEventType.PASSWORD_CHANGE, AuditResult.SUCCESS,
 				userId, "APP_USER", userId, "password changed, sessions revoked");
 	}

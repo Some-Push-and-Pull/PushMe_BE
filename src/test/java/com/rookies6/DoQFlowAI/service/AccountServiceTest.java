@@ -44,8 +44,10 @@ class AccountServiceTest {
 		tokens = mock(RefreshTokenRepository.class);
 		AuditService audit = mock(AuditService.class);
 		encoder = new BCryptPasswordEncoder(4);
-		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit);
-		service = new AccountService(users, encoder, passwordService, audit, mock(VulnToggle.class));
+		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit,
+				mock(LoginAttemptService.class));
+		service = new AccountService(users, encoder, passwordService, audit, mock(VulnToggle.class),
+				mock(LoginAttemptService.class));
 
 		staff = user(1L, "staff@example.com", 1);
 		other = user(3L, "other@example.com", 1);

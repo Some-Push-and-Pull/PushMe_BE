@@ -31,6 +31,7 @@ public class AccountService {
 	private final PasswordService passwordService;
 	private final AuditService audit;
 	private final VulnToggle vulnToggle;
+	private final LoginAttemptService loginAttempt;
 
 	@Transactional
 	public void withdraw(AppUser me, AccountWithdrawRequest req) {
@@ -49,7 +50,9 @@ public class AccountService {
 		if (target.isAdmin()) {
 			throw new ForbiddenException("admin account cannot withdraw: userId=" + target.getId());
 		}
+		loginAttempt.checkLocked(self);   // 재확인 실패도 로그인과 같은 횟수로 센다 (3-2)
 		if (!passwordEncoder.matches(req.currentPassword(), self.getPasswordHash())) {
+			loginAttempt.recordFailure(self.getId());
 			audit.log(AuditEventType.ACCOUNT_WITHDRAW, AuditResult.FAILURE,
 					self.getId(), "APP_USER", target.getId(), "current password mismatch");
 			throw new BusinessException(ErrorCode.CURRENT_PASSWORD_MISMATCH, "withdraw password mismatch: userId=" + self.getId());
