@@ -45,7 +45,7 @@ class AccountServiceTest {
 		AuditService audit = mock(AuditService.class);
 		encoder = new BCryptPasswordEncoder(4);
 		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit,
-				mock(LoginAttemptService.class));
+				mock(LoginAttemptService.class), mock(VulnToggle.class));
 		service = new AccountService(users, encoder, passwordService, audit, mock(VulnToggle.class),
 				mock(LoginAttemptService.class));
 

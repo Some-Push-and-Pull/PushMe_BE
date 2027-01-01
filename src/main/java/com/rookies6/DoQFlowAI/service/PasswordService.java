@@ -7,6 +7,7 @@ import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.RefreshTokenRepository;
 import java.security.SecureRandom;
@@ -29,6 +30,7 @@ public class PasswordService {
 	private final PasswordEncoder passwordEncoder;
 	private final AuditService audit;
 	private final LoginAttemptService loginAttempt;
+	private final VulnToggle vulnToggle;
 
 	/**
 	 * 내 비밀번호 변경 < API 32 >
@@ -50,6 +52,13 @@ public class PasswordService {
 		if (passwordEncoder.matches(req.newPassword(), user.getPasswordHash())) {
 			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "new password equals current: userId=" + userId);
 		}
+		// === [VULN 3-1] guideline:3-1 | owner:P2 | START ===
+		// 🔴 INSECURE(토글 on): 직전 비밀번호로 바로 되돌릴 수 있다
+		if (!vulnToggle.on("3-1") && user.getPreviousPasswordHash() != null
+				&& passwordEncoder.matches(req.newPassword(), user.getPreviousPasswordHash())) {   // 🟢 SECURE
+			throw new BusinessException(ErrorCode.VALIDATION_ERROR, "new password equals previous: userId=" + userId);
+		}
+		// === [VULN 3-1] END ===
 
 		String newHash = passwordEncoder.encode(req.newPassword());
 		revokeAllSessions(userId);

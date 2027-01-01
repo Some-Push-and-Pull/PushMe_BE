@@ -34,6 +34,10 @@ public class AppUser extends BaseTimeEntity {
 	@Column(nullable = false, length = 60)
 	private String passwordHash;
 
+	/** 직전 비밀번호 해시. 바로 이전 비밀번호로 되돌리는 것을 막는 데만 쓴다 (3-1) */
+	@Column(length = 60)
+	private String previousPasswordHash;
+
 	@Column(nullable = false, length = 50)
 	private String name;
 
@@ -123,12 +127,14 @@ public class AppUser extends BaseTimeEntity {
 	// === [FEAT password] owner:P1 | START ===
 	/** 비밀번호 교체. 해시만 받는다(평문은 엔티티까지 오지 않는다) */
 	public void changePassword(String newPasswordHash) {
+		this.previousPasswordHash = this.passwordHash;
 		this.passwordHash = newPasswordHash;
 		this.mustChangePassword = false;
 	}
 
 	/** 관리자가 발급한 임시 비밀번호로 교체. 다음 로그인 때 화면이 변경을 요구한다 */
 	public void assignTemporaryPassword(String temporaryPasswordHash) {
+		this.previousPasswordHash = this.passwordHash;
 		this.passwordHash = temporaryPasswordHash;
 		this.mustChangePassword = true;
 	}

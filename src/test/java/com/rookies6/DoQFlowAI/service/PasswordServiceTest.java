@@ -19,6 +19,7 @@ import com.rookies6.DoQFlowAI.entity.AuditEventType;
 import com.rookies6.DoQFlowAI.entity.AuditResult;
 import com.rookies6.DoQFlowAI.exception.BusinessException;
 import com.rookies6.DoQFlowAI.exception.ErrorCode;
+import com.rookies6.DoQFlowAI.lab.VulnToggle;
 import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.repository.RefreshTokenRepository;
 import java.util.Optional;
@@ -40,6 +41,7 @@ class PasswordServiceTest {
 	private PasswordEncoder encoder;
 	private PasswordService service;
 	private LoginAttemptService loginAttempt;
+	private VulnToggle vulnToggle;
 	private AppUser user;
 
 	@BeforeEach
@@ -49,7 +51,8 @@ class PasswordServiceTest {
 		audit = mock(AuditService.class);
 		encoder = new BCryptPasswordEncoder(4);
 		loginAttempt = mock(LoginAttemptService.class);
-		service = new PasswordService(users, tokens, encoder, audit, loginAttempt);
+		vulnToggle = mock(VulnToggle.class);   // 기본 false = 전부 OFF
+		service = new PasswordService(users, tokens, encoder, audit, loginAttempt, vulnToggle);
 
 		user = AppUser.builder().email("staff@example.com")
 				.passwordHash(encoder.encode("oldPass123")).name("사원").rankLevel(1).build();
@@ -74,6 +77,18 @@ class PasswordServiceTest {
 				.isInstanceOf(BusinessException.class);
 		verify(loginAttempt).checkLocked(user);
 		verify(loginAttempt).recordFailure(USER_ID);
+	}
+
+	@Test
+	void previousPasswordIsRejectedOnlyWhenToggleOff() {
+		service.change(USER_ID, new PasswordChangeRequest("oldPass123", "newPass456"));
+		PasswordChangeRequest back = new PasswordChangeRequest("newPass456", "oldPass123");
+
+		assertThatThrownBy(() -> service.change(USER_ID, back)).isInstanceOf(BusinessException.class);
+
+		when(vulnToggle.on("3-1")).thenReturn(true);
+		service.change(USER_ID, back);
+		assertThat(encoder.matches("oldPass123", user.getPasswordHash())).isTrue();
 	}
 
 	@Test
