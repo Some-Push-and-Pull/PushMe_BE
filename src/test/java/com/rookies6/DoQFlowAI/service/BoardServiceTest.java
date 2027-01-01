@@ -127,6 +127,11 @@ class BoardServiceTest {
 	}
 
 	@Test
+	void getPosts_rejectsKeywordOver50Characters() {
+		assertError(() -> service.getPosts("qna", "a".repeat(51), "createdAt,desc", 0, 10, "staff"), ErrorCode.VALIDATION_ERROR);
+	}
+
+	@Test
 	void getPosts_usesBoundQueryAndRepositoryTotal() {
 		BoardPost p = post(5L, BoardCategory.QNA, staff);
 		Page<BoardPost> page = new PageImpl<>(List.of(p), PageRequest.of(1, 10), 11);

@@ -74,6 +74,9 @@ public class BoardService {
 	private final BoardPostNativeSearch nativeSearch;
 	private final VulnToggle vulnToggle;
 
+	/** 화면(BOARD_LIMITS)과 같은 검색어 최대 글자 수 (1-6) */
+	private static final int MAX_KEYWORD_LENGTH = 50;
+
 	@Value("${app.board.upload-dir:uploads/board}")
 	private String uploadDir;
 
@@ -92,6 +95,10 @@ public class BoardService {
 		if (vulnToggle.on("1-2")) {   // 🔴 INSECURE
 			posts = nativeSearch.searchUnsafe(categoryRaw, keyword, pageable, userSort(pageable));
 		} else {                       // 🟢 SECURE
+			if (normalizedKeyword != null && normalizedKeyword.length() > MAX_KEYWORD_LENGTH) {
+				throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+						"keyword too long: " + normalizedKeyword.length());
+			}
 			posts = postRepository.search(parseCategory(categoryRaw), normalizedKeyword, pageable);
 		}
 		// === [VULN 1-2] END ===
