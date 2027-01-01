@@ -24,4 +24,12 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Modifying(clearAutomatically = true)
 	@Query("update RefreshToken t set t.revoked = true where t.user.id = :userId and t.revoked = false")
 	int revokeAllByUserId(@Param("userId") Long userId);
+
+	/**
+	 * 새로 로그인할 때 예전 로그인의 토큰을 지운다 (4-2 중복 로그인).
+	 * 폐기 표시만 하면 예전 브라우저의 재발급이 재사용 탐지에 걸려 새 로그인까지 끊긴다.
+	 */
+	@Modifying
+	@Query("delete from RefreshToken t where t.user.id = :userId")
+	int deleteAllByUserId(@Param("userId") Long userId);
 }
