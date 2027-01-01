@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 /**
  * 사용자당 분당 호출 횟수 제한 < API 설계서 2.4, P-1, Q-3 >
  *
- * 질의응답(POST /ai/chat)은 분당 20회, 이메일 사용자 조회(GET /users/lookup)는 분당 30회.
+ * 질의응답(POST /ai/chat)은 분당 20회, 이메일 사용자 조회(/users/lookup)는 분당 30회.
  * 넘으면 429 RATE_LIMIT_EXCEEDED.
  *
  * 방식 — 사용자·대상별로 최근 1분 안의 요청 시각을 모아 두고 개수를 센다 (슬라이딩 윈도).

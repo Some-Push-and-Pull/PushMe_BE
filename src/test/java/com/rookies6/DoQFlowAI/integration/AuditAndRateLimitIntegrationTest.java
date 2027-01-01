@@ -203,12 +203,14 @@ class AuditAndRateLimitIntegrationTest {
 	@DisplayName("이메일 사용자 조회는 1분에 30번을 넘으면 429")
 	void lookupIsLimited() throws Exception {
 		for (int i = 0; i < 30; i++) {
-			int code = mvc.perform(get("/users/lookup").param("email", "nobody@example.com")
+			int code = mvc.perform(post("/users/lookup").contentType(MediaType.APPLICATION_JSON)
+							.content("{\"email\":\"nobody@example.com\"}")
 							.header(HttpHeaders.AUTHORIZATION, leadToken))
 					.andReturn().getResponse().getStatus();
 			assertThat(code).isNotEqualTo(429);
 		}
-		mvc.perform(get("/users/lookup").param("email", "nobody@example.com")
+		mvc.perform(post("/users/lookup").contentType(MediaType.APPLICATION_JSON)
+							.content("{\"email\":\"nobody@example.com\"}")
 						.header(HttpHeaders.AUTHORIZATION, leadToken))
 				.andExpect(status().isTooManyRequests())
 				.andExpect(jsonPath("$.error.code").value("RATE_LIMIT_EXCEEDED"));

@@ -1,5 +1,6 @@
 package com.rookies6.DoQFlowAI.controller;
 
+import com.rookies6.DoQFlowAI.dto.request.UserLookupRequest;
 import com.rookies6.DoQFlowAI.dto.response.ApiResponse;
 import com.rookies6.DoQFlowAI.dto.response.MeDebugResponse;
 import com.rookies6.DoQFlowAI.dto.response.MeResponse;
@@ -13,10 +14,13 @@ import com.rookies6.DoQFlowAI.repository.AppUserRepository;
 import com.rookies6.DoQFlowAI.security.AccessPolicy;
 import com.rookies6.DoQFlowAI.security.CurrentUser;
 import com.rookies6.DoQFlowAI.security.RateLimiter;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,12 +59,26 @@ public class UserController {
      * 직급 판정은 AccessPolicy.registerOrThrow를 재사용한다 —
      * "문서를 등록할 수 있는 사람 = 초대할 수 있는 사람"이라 판정이 같고,
      * 따로 만들면 두 곳이 어긋날 수 있다 (SEC-02).
+     *
+     * <p>이메일이 주소와 접근 로그에 남지 않게 본문으로 받는다 (5-2).
      */
-    @GetMapping("/lookup")
-    public ApiResponse<?> lookup(
-            @CurrentUser AppUser me,
-            @RequestParam @NotBlank String email) {
+    @PostMapping("/lookup")
+    public ApiResponse<?> lookup(@CurrentUser AppUser me, @Valid @RequestBody UserLookupRequest request) {
+        return findByEmail(me, request.email());
+    }
 
+    // === [VULN 5-2] guideline:5-2 | owner:P2 | START ===
+    /** 🔴 INSECURE: 이메일이 주소에 남는 예전 방식. 5-2 ON에서만 열리고 OFF면 없는 경로처럼 404 */
+    @GetMapping("/lookup")
+    public ApiResponse<?> lookupByQuery(@CurrentUser AppUser me, @RequestParam @NotBlank String email) {
+        if (!vulnToggle.on("5-2")) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return findByEmail(me, email);
+    }
+    // === [VULN 5-2] END ===
+
+    private ApiResponse<?> findByEmail(AppUser me, String email) {
         // === [VULN 3-3] guideline:3-3 | owner:P2 | START ===
         if (vulnToggle.on("3-3")) {   // 🔴 INSECURE
             // 권한·횟수 제한 생략, 이메일 부분 검색으로 전체 목록(uuid·이름·이메일) 노출
