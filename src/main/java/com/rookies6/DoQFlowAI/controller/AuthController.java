@@ -50,7 +50,7 @@ public class AuthController {
 	public ApiResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
 		// === [VULN 3-3] guideline:3-3 | owner:P2 | START ===
 		// 🔴 INSECURE(토글 on): 새 가입에만 완료 문구 / 🟢 SECURE: 이미 있는 이메일과 같은 문구
-		String message = vulnToggle.on("3-3") ? "가입이 완료되었습니다." : "가입 요청을 처리했습니다. 로그인해 주세요.";
+		String message = vulnToggle.on("3-3") ? "가입이 완료되었습니다." : "가입 요청을 처리했습니다. 로그인해 주세요. 이미 가입한 적이 있다면 기존 비밀번호를 사용해 주세요.";
 		// === [VULN 3-3] END ===
 		return ApiResponse.ok(authService.signup(request), message);
 	}
