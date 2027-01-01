@@ -39,6 +39,7 @@ class PasswordServiceTest {
 	private AuditService audit;
 	private PasswordEncoder encoder;
 	private PasswordService service;
+	private LoginAttemptService loginAttempt;
 	private AppUser user;
 
 	@BeforeEach
@@ -47,7 +48,8 @@ class PasswordServiceTest {
 		tokens = mock(RefreshTokenRepository.class);
 		audit = mock(AuditService.class);
 		encoder = new BCryptPasswordEncoder(4);
-		service = new PasswordService(users, tokens, encoder, audit);
+		loginAttempt = mock(LoginAttemptService.class);
+		service = new PasswordService(users, tokens, encoder, audit, loginAttempt);
 
 		user = AppUser.builder().email("staff@example.com")
 				.passwordHash(encoder.encode("oldPass123")).name("사원").rankLevel(1).build();
@@ -64,6 +66,14 @@ class PasswordServiceTest {
 		verify(tokens).revokeAllByUserId(USER_ID);
 		verify(audit).log(eq(AuditEventType.PASSWORD_CHANGE), eq(AuditResult.SUCCESS),
 				eq(USER_ID), eq("APP_USER"), eq(USER_ID), any());
+	}
+
+	@Test
+	void wrongCurrentPasswordCountsAsLoginFailure() {
+		assertThatThrownBy(() -> service.change(USER_ID, new PasswordChangeRequest("wrongPass1", "newPass456")))
+				.isInstanceOf(BusinessException.class);
+		verify(loginAttempt).checkLocked(user);
+		verify(loginAttempt).recordFailure(USER_ID);
 	}
 
 	@Test

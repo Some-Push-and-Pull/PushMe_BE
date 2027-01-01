@@ -54,7 +54,8 @@ class AdminUserServiceTest {
 		tokens = mock(RefreshTokenRepository.class);
 		audit = mock(AuditService.class);
 		encoder = new BCryptPasswordEncoder(4);
-		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit);
+		PasswordService passwordService = new PasswordService(users, tokens, encoder, audit,
+				mock(LoginAttemptService.class));
 		service = new AdminUserService(users, adminUsers, passwordService, new AdminGuard(), audit, mock(VulnToggle.class));
 
 		staff = user(1L, "staff@example.com", 1);
