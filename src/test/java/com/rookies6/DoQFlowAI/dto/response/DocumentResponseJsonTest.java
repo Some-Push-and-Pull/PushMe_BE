@@ -51,11 +51,11 @@ class DocumentResponseJsonTest {
 	}
 
 	@Test
-	@DisplayName("단건은 등록자 이메일까지 묶어서 내린다")
+	@DisplayName("단건은 가린 등록자 이메일까지 묶어서 내린다")
 	void detailNestsUploaderIncludingEmail() {
-		String json = mapper.writeValueAsString(DocumentDetailResponse.of(document, 99L, List.of()));
+		String json = mapper.writeValueAsString(DocumentDetailResponse.of(document, 99L, List.of(), false));
 
-		assertThat(json).contains("\"uploadedBy\":{\"name\":\"팀장\",\"email\":\"lead@example.com\",\"rankLevel\":2}");
+		assertThat(json).contains("\"uploadedBy\":{\"name\":\"팀장\",\"email\":\"le***@example.com\",\"rankLevel\":2}");
 		assertThat(json).contains("\"owned\":false");
 		assertThat(json).doesNotContain("uploadedByEmail", "storedFilename");
 	}

@@ -134,7 +134,7 @@ public class DocumentService {
 		accessPolicy.readOrNotFound(me.getId(), documentId);
 		Document document = load(documentId);
 		return DocumentDetailResponse.of(document, me.getId(),
-				versions.findByDocumentIdOrderByVersionNo(documentId));
+				versions.findByDocumentIdOrderByVersionNo(documentId), vulnToggle.on("3-3"));
 	}
 
 	/**
